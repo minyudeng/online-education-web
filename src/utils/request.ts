@@ -4,14 +4,14 @@ import { ElMessage, ElLoading } from 'element-plus'
 import useUserStore from '@/stores/user'
 
 // 环境变量中的API基础URL
-const BASE_URL = import.meta.env.VITE_API_URL || '/api'
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
 // 创建axios实例
 const service: AxiosInstance = axios.create({
     baseURL: BASE_URL,
     timeout: 15000,
     headers: {
-        'Content-Type': 'application/json;charset=utf-8'
+        'Content-Type': 'application/json'
     }
 })
 

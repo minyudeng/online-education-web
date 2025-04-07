@@ -1,20 +1,37 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { request } from '@/utils/request'
-import type { LoginForm, RegisterForm, UserInfo } from '@/types/user.ts'
+import type { LoginForm, RegisterForm, UserInfo, LoginResponse } from '@/types/user'
 
 const useUserStore = defineStore('user', () => {
     // 状态
     const token = ref<string>(localStorage.getItem('token') || '')
     const userInfo = ref<UserInfo | null>(null)
     const roles = ref<string[]>([])
+    const permissions = ref<string[]>([])
 
     // 登录
     const login = async (loginForm: LoginForm) => {
         try {
-            const res = await request.post('/auth/login', loginForm)
+            const res = await request.post<LoginResponse>('/auth/login', loginForm)
             token.value = res.token
+            roles.value = res.roles || []
+            permissions.value = res.permissions || []
+            
+            // 保存用户信息
+            userInfo.value = {
+                id: res.userId.toString(),
+                userName: res.userName || '',
+                nickname: res.nickName || '',
+                avatar: res.avatar || ''
+            }
+            
+            // 存储到本地存储
             localStorage.setItem('token', res.token)
+            localStorage.setItem('userInfo', JSON.stringify(userInfo.value))
+            localStorage.setItem('roles', JSON.stringify(roles.value))
+            localStorage.setItem('permissions', JSON.stringify(permissions.value))
+            
             return res
         } catch (error) {
             return Promise.reject(error)
@@ -38,7 +55,11 @@ const useUserStore = defineStore('user', () => {
         token.value = ''
         userInfo.value = null
         roles.value = []
+        permissions.value = []
         localStorage.removeItem('token')
+        localStorage.removeItem('userInfo')
+        localStorage.removeItem('roles')
+        localStorage.removeItem('permissions')
     }
 
     // 注册
@@ -50,6 +71,7 @@ const useUserStore = defineStore('user', () => {
         token,
         userInfo,
         roles,
+        permissions,
         login,
         getUserInfo,
         logout,

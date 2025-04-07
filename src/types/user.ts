@@ -1,23 +1,24 @@
+// 登录表单
 export interface LoginForm {
-    username: string
+    userName: string
     password: string
     captcha?: string
-    remember?: boolean
+    rememberMe?: boolean
 }
-
+// 注册表单
 export interface RegisterForm {
-    username: string
+    userName: string
     nickname: string
     password: string
     confirmPassword: string
-    email: string
+    email?: string
     phone?: string
     captcha?: string
 }
-
+// 用户信息
 export interface UserInfo {
     id: string
-    username: string
+    userName: string
     nickname: string
     avatar?: string
     email?: string
@@ -26,4 +27,17 @@ export interface UserInfo {
     birthday?: string
     introduction?: string
     createTime?: string
+}
+
+// 登录响应
+export interface LoginResponse {
+    userId: number
+    userName: string | null
+    nickName: string
+    avatar: string | null
+    token: string
+    tokenType: string
+    expiresIn: number
+    roles: string[]
+    permissions: string[]
 }
