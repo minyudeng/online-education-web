@@ -9,7 +9,6 @@ const router = createRouter({
       name: 'home',
       component: Home
     },
-    // 其他路由配置可以在这里添加
   ]
 })
 

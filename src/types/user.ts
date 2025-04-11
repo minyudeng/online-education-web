@@ -8,10 +8,10 @@ export interface LoginForm {
 // 注册表单
 export interface RegisterForm {
     userName: string
-    nickname: string
+    nickName: string
     password: string
     confirmPassword: string
-    email?: string
+    email: string
     phone?: string
     captcha?: string
 }
@@ -19,7 +19,7 @@ export interface RegisterForm {
 export interface UserInfo {
     id: string
     userName: string
-    nickname: string
+    nickName: string
     avatar?: string
     email?: string
     phone?: string

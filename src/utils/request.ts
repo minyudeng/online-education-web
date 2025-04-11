@@ -82,45 +82,45 @@ service.interceptors.response.use(
 
         // TODO 处理网络错误
         let message = '网络错误，请稍后重试'
-        // if (error.response) {
-        //     switch (error.response.status) {
-        //         case 400:
-        //             message = '请求错误'
-        //             break
-        //         case 401:
-        //             message = '未授权，请登录'
-        //             const userStore = useUserStore()
-        //             userStore.logout()
-        //             window.location.href = '/login'
-        //             break
-        //         case 403:
-        //             message = '拒绝访问'
-        //             break
-        //         case 404:
-        //             message = '请求地址出错'
-        //             break
-        //         case 408:
-        //             message = '请求超时'
-        //             break
-        //         case 500:
-        //             message = '服务器内部错误'
-        //             break
-        //         case 501:
-        //             message = '服务未实现'
-        //             break
-        //         case 502:
-        //             message = '网关错误'
-        //             break
-        //         case 503:
-        //             message = '服务不可用'
-        //             break
-        //         case 504:
-        //             message = '网关超时'
-        //             break
-        //         default:
-        //             message = `连接错误${error.response.status}`
-        //     }
-        // }
+        if (error.response) {
+            switch (error.response.status) {
+                case 400:
+                    message = '请求错误'
+                    break
+                case 401:
+                    message = '未授权，请登录'
+                    const userStore = useUserStore()
+                    userStore.logout()
+                    window.location.href = '/login'
+                    break
+                case 403:
+                    message = '拒绝访问'
+                    break
+                case 404:
+                    message = '请求地址出错'
+                    break
+                case 408:
+                    message = '请求超时'
+                    break
+                case 500:
+                    message = '服务器内部错误'
+                    break
+                case 501:
+                    message = '服务未实现'
+                    break
+                case 502:
+                    message = '网关错误'
+                    break
+                case 503:
+                    message = '服务不可用'
+                    break
+                case 504:
+                    message = '网关超时'
+                    break
+                default:
+                    message = `连接错误${error.response.status}`
+            }
+        }
 
         ElMessage({
             message,

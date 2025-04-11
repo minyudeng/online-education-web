@@ -65,8 +65,11 @@
         <el-form-item label="用户名" prop="userName">
           <el-input v-model="registerForm.userName" placeholder="请输入用户名" />
         </el-form-item>
-        <el-form-item label="手机号" prop="phone">
-          <el-input v-model="registerForm.phone" placeholder="请输入手机号" />
+        <el-form-item label="昵称" prop="nickName">
+          <el-input v-model="registerForm.nickName" placeholder="请输入昵称" />
+        </el-form-item>
+        <el-form-item label="邮箱" prop="email">
+          <el-input v-model="registerForm.email" placeholder="请输入手机号" />
         </el-form-item>
         <el-form-item label="密码" prop="password">
           <el-input 
@@ -84,9 +87,9 @@
             show-password
           />
         </el-form-item>
-        <el-form-item label="验证码" prop="verifyCode" class="verify-code-item">
-          <el-input v-model="registerForm.verifyCode" placeholder="请输入验证码" class="verify-input" />
-          <el-button type="primary" :disabled="countDown > 0" @click="sendVerifyCode">
+        <el-form-item label="验证码" prop="captcha" class="verify-code-item">
+          <el-input v-model="registerForm.captcha" placeholder="请输入验证码" class="verify-input" />
+          <el-button type="primary" :disabled="countDown > 0" @click="sendCaptcha">
             {{ countDown > 0 ? `${countDown}秒后重发` : '获取验证码' }}
           </el-button>
         </el-form-item>
@@ -116,10 +119,9 @@
 import { ref, reactive } from 'vue'
 import type { FormInstance } from 'element-plus'
 import { ElMessage } from 'element-plus'
-import { login } from "@/api/auth/auth"
-import type { LoginForm, RegisterForm, LoginResponse } from '@/types/user'
+import type { LoginForm, RegisterForm} from '@/types/user'
+import { sendRegisterCaptcha } from '@/api/auth/auth'
 import useUserStore from '@/stores/user'
-import router from '@/router'
 
 // FormRules接口定义
 interface FormRule {
@@ -164,7 +166,7 @@ const loginForm : LoginForm = reactive({
 // 注册表单数据
 const registerForm : RegisterForm = reactive({
   userName: '',
-  nickname: '',
+  nickName: '',
   password: '',
   confirmPassword: '',
   email: '',
@@ -190,13 +192,18 @@ const registerRules = reactive<FormRules>({
     { required: true, message: '请输入用户名', trigger: 'blur' },
     { min: 3, max: 20, message: '用户名长度在3到20个字符之间', trigger: 'blur' }
   ],
-  phone: [
-    { required: true, message: '请输入手机号', trigger: 'blur' },
-    { pattern: /^1[3456789]\d{9}$/, message: '请输入正确的手机号格式', trigger: 'blur' }
+  nickName: [
+    { required: true, message: '请输入昵称', trigger: 'blur' },
+    { min: 3, max: 20, message: '用户名长度在3到20个字符之间', trigger: 'blur' }
+  ],
+  email: [
+    { required: true, message: '请输入邮箱', trigger: 'blur' },
+    { pattern: /[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)+/, message: '请输入正确的邮箱格式', trigger: 'blur' }
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, max: 20, message: '密码长度在6到20个字符之间', trigger: 'blur' }
+    { min: 6, max: 20, message: '密码长度在6到20个字符之间', trigger: 'blur' },
+    {pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d@#$%^&+=]{6,20}$/, message: '密码必须包含大小写字母和数字', trigger: 'blur'}
   ],
   confirmPassword: [
     { required: true, message: '请再次输入密码', trigger: 'blur' },
@@ -211,9 +218,9 @@ const registerRules = reactive<FormRules>({
       trigger: 'blur'
     }
   ],
-  verifyCode: [
+  captcha: [
     { required: true, message: '请输入验证码', trigger: 'blur' },
-    { min: 4, max: 6, message: '验证码长度在4到6个字符之间', trigger: 'blur' }
+    { min: 6, max: 6, message: '验证码长度为6个数字', trigger: 'blur' }
   ],
   agreement: [
     {
@@ -259,20 +266,21 @@ const forgotPassword = () => {
 }
 
 // 发送验证码
-const sendVerifyCode = () => {
-  if (registerForm.phone === '') {
+const sendCaptcha = () => {
+  if (registerForm.email === '') {
     ElMessage.warning('请先输入手机号')
     return
   }
   
-  // 验证手机号格式
-  if (!/^1[3456789]\d{9}$/.test(registerForm.phone ?? '')) {
-    ElMessage.warning('请输入正确的手机号格式')
+  // 验证邮箱格式
+  if (/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d@#$%^&+=]{6,20}$/.test(registerForm.email ?? '')) {
+    ElMessage.warning('请输入正确的邮箱格式')
     return
   }
 
-  // 模拟发送验证码
-  ElMessage.success(`验证码已发送到手机号：${registerForm.phone}`)
+  // 发送验证码
+  sendRegisterCaptcha(registerForm.email)
+  ElMessage.success(`验证码已发送到手机号：${registerForm.email}`)
   
   // 开始倒计时
   countDown.value = 60

@@ -22,7 +22,7 @@ const useUserStore = defineStore('user', () => {
             userInfo.value = {
                 id: res.userId.toString(),
                 userName: res.userName || '',
-                nickname: res.nickName || '',
+                nickName: res.nickName || '',
                 avatar: res.avatar || ''
             }
             

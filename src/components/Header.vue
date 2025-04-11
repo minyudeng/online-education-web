@@ -196,8 +196,8 @@ const logout = async () => {
     // 显示成功消息
     ElMessage.success('已成功退出登录')
     
-    // 可选: 重定向到首页
-    router.push('/')
+    // 重定向到首页
+    await router.push('/')
   } catch (error) {
     ElMessage.error('退出登录失败，请重试')
     console.error('Logout error:', error)
