@@ -52,12 +52,9 @@ service.interceptors.response.use(
 
         // 根据后端接口规范定义错误处理
         if (res.code !== 200) {
-            ElMessage({
-                message: res.message || '请求出错',
-                type: 'error',
-                duration: 3000
-            })
-
+            // 不在这里显示错误消息，而是返回Promise.reject，让调用处决定如何处理错误
+            // 这样错误信息就可以在组件中显示，而不是只用ElMessage弹出
+            
             // 处理401未授权（token过期）
             if (res.code === 401) {
                 const userStore = useUserStore()
@@ -80,53 +77,9 @@ service.interceptors.response.use(
             return Promise.reject(error)
         }
 
-        // TODO 处理网络错误
-        let message = '网络错误，请稍后重试'
-        if (error.response) {
-            switch (error.response.status) {
-                case 400:
-                    message = '请求错误'
-                    break
-                case 401:
-                    message = '未授权，请登录'
-                    const userStore = useUserStore()
-                    userStore.logout()
-                    window.location.href = '/login'
-                    break
-                case 403:
-                    message = '拒绝访问'
-                    break
-                case 404:
-                    message = '请求地址出错'
-                    break
-                case 408:
-                    message = '请求超时'
-                    break
-                case 500:
-                    message = '服务器内部错误'
-                    break
-                case 501:
-                    message = '服务未实现'
-                    break
-                case 502:
-                    message = '网关错误'
-                    break
-                case 503:
-                    message = '服务不可用'
-                    break
-                case 504:
-                    message = '网关超时'
-                    break
-                default:
-                    message = `连接错误${error.response.status}`
-            }
-        }
-
-        ElMessage({
-            message,
-            type: 'error',
-            duration: 5000
-        })
+        // 处理网络错误
+        let errorMessage = '网络错误，请稍后重试'
+        // TODO 处理后端返回的错误
 
         return Promise.reject(error)
     }

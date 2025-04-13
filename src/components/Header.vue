@@ -33,14 +33,17 @@
             </div>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item>
+                <el-dropdown-item @click="goToProfile">
                   <el-icon><User /></el-icon> 个人中心
                 </el-dropdown-item>
                 <el-dropdown-item>
                   <el-icon><ShoppingCart /></el-icon> 我的课程
                 </el-dropdown-item>
-                <el-dropdown-item>
+                <el-dropdown-item @click="goToSettings">
                   <el-icon><Setting /></el-icon> 账户设置
+                </el-dropdown-item>
+                <el-dropdown-item v-if="userStore.roles.includes('admin')" @click="goToAdmin">
+                  <el-icon><Operation /></el-icon> 后台管理
                 </el-dropdown-item>
                 <el-dropdown-item divided @click="logout">
                   <el-icon><SwitchButton /></el-icon> 退出登录
@@ -98,7 +101,8 @@ import {
   Key,
   Plus,
   QuestionFilled,
-  Message
+  Message,
+  Operation
 } from '@element-plus/icons-vue'
 import AuthDialog from "@/components/AuthDialog.vue"
 import useUserStore from '@/stores/user'
@@ -202,6 +206,21 @@ const logout = async () => {
     ElMessage.error('退出登录失败，请重试')
     console.error('Logout error:', error)
   }
+}
+
+// 跳转到个人中心
+const goToProfile = () => {
+  router.push('/user/profile')
+}
+
+// 跳转到账户设置
+const goToSettings = () => {
+  router.push('/user/settings')
+}
+
+// 跳转到后台管理
+const goToAdmin = () => {
+  router.push('/admin/dashboard')
 }
 </script>
 
