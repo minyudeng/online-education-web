@@ -10,7 +10,6 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
 
-// 异步导入Header组件
 const MyHeader = defineAsyncComponent(() => import('./components/Header.vue'))
 </script>
 

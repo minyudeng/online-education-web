@@ -11,66 +11,6 @@ const router = createRouter({
       component: Home
     },
     {
-      path: '/user/profile',
-      name: 'userProfile',
-      component: () => import('../views/user/Profile.vue'),
-      meta: { 
-        requiresAuth: true,
-        title: '个人中心' 
-      }
-    },
-    {
-      path: '/user/settings',
-      name: 'userSettings',
-      component: () => import('../views/user/Settings.vue'),
-      meta: { 
-        requiresAuth: true,
-        title: '账户设置' 
-      }
-    },
-    {
-      path: '/admin',
-      name: 'admin',
-      component: () => import('../views/admin/AdminLayout.vue'),
-      meta: { 
-        requiresAuth: true,
-        requiresAdmin: true,
-        title: '后台管理'
-      },
-      children: [
-        {
-          path: 'dashboard',
-          name: 'adminDashboard',
-          component: () => import('../views/admin/Dashboard.vue'),
-          meta: { 
-            requiresAuth: true,
-            requiresAdmin: true,
-            title: '控制台'
-          }
-        },
-        {
-          path: 'users',
-          name: 'adminUsers',
-          component: () => import('../views/admin/UserManagement.vue'),
-          meta: { 
-            requiresAuth: true,
-            requiresAdmin: true,
-            title: '用户管理' 
-          }
-        },
-        {
-          path: 'menus',
-          name: 'adminMenus',
-          component: () => import('../views/admin/MenuManagement.vue'),
-          meta: { 
-            requiresAuth: true,
-            requiresAdmin: true,
-            title: '菜单管理' 
-          }
-        }
-      ]
-    },
-    {
       path: '/:pathMatch(.*)*',
       name: 'notFound',
       component: () => import('../views/NotFound.vue'),

@@ -106,7 +106,6 @@
 import { ref, defineAsyncComponent } from 'vue'
 import { ArrowRight } from '@element-plus/icons-vue'
 
-// 异步导入CourseCard组件
 const CourseCard = defineAsyncComponent(() => import('../components/CourseCard.vue'))
 
 // 当前激活的分类

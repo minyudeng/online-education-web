@@ -42,7 +42,7 @@
                 <el-dropdown-item @click="goToSettings">
                   <el-icon><Setting /></el-icon> 账户设置
                 </el-dropdown-item>
-                <el-dropdown-item v-if="userStore.roles.includes('admin')" @click="goToAdmin">
+                <el-dropdown-item v-if="userStore.roles.includes('ADMIN')" @click="goToAdmin">
                   <el-icon><Operation /></el-icon> 后台管理
                 </el-dropdown-item>
                 <el-dropdown-item divided @click="logout">
@@ -70,12 +70,6 @@
                 <el-dropdown-item @click="showRegister">
                   <el-icon><Plus /></el-icon> 注册
                 </el-dropdown-item>
-                <el-dropdown-item>
-                  <el-icon><QuestionFilled /></el-icon> 帮助中心
-                </el-dropdown-item>
-                <el-dropdown-item>
-                  <el-icon><Message /></el-icon> 联系我们
-                </el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -100,8 +94,6 @@ import {
   SwitchButton,
   Key,
   Plus,
-  QuestionFilled,
-  Message,
   Operation
 } from '@element-plus/icons-vue'
 import AuthDialog from "@/components/AuthDialog.vue"
@@ -206,21 +198,6 @@ const logout = async () => {
     ElMessage.error('退出登录失败，请重试')
     console.error('Logout error:', error)
   }
-}
-
-// 跳转到个人中心
-const goToProfile = () => {
-  router.push('/user/profile')
-}
-
-// 跳转到账户设置
-const goToSettings = () => {
-  router.push('/user/settings')
-}
-
-// 跳转到后台管理
-const goToAdmin = () => {
-  router.push('/admin/dashboard')
 }
 </script>
 
