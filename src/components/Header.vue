@@ -199,6 +199,10 @@ const logout = async () => {
     console.error('Logout error:', error)
   }
 }
+
+const goToAdmin = () =>{
+  router.push('/admin')
+}
 </script>
 
 <style scoped>

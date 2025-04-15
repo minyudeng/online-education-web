@@ -11,6 +11,43 @@ const router = createRouter({
       component: Home
     },
     {
+      path: '/admin',
+      name: 'admin',
+      component: () => import('../layouts/AdminLayout.vue'),
+      redirect: '/admin/dashboard',
+      meta: { 
+        requiresAuth: true,
+        requiresAdmin: true,
+        title: '后台管理'
+      },
+      children: [
+        {
+          path: 'dashboard',
+          name: 'adminDashboard',
+          component: () => import('../views/admin/Dashboard.vue'),
+          meta: { title: '管理仪表盘' }
+        },
+        {
+          path: 'system/menu',
+          name: 'menuManage',
+          component: () => import('../views/admin/system/MenuManage.vue'),
+          meta: { title: '菜单管理' }
+        },
+        {
+          path: 'system/user',
+          name: 'userManage',
+          component: () => import('../views/admin/system/UserManage.vue'),
+          meta: { title: '用户管理' }
+        },
+        {
+          path: 'system/role-menu',
+          name: 'roleMenuManage',
+          component: () => import('../views/admin/system/RoleMenuManage.vue'),
+          meta: { title: '角色菜单管理' }
+        }
+      ]
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'notFound',
       component: () => import('../views/NotFound.vue'),
@@ -35,8 +72,10 @@ router.beforeEach((to, from, next) => {
   
   if (requiresAuth && !userStore.token) {
     // 未登录，重定向到登录页
+    console.log("未登录，重定向到登录页")
     next({ name: 'login', query: { redirect: to.fullPath } })
-  } else if (requiresAdmin && !userStore.roles.includes('admin')) {
+  } else if (requiresAdmin && !userStore.roles.includes('ADMIN')) {
+    console.log("非管理员，无访问权限" + userStore.roles)
     // 非管理员，无访问权限
     next({ name: 'home' })
   } else {

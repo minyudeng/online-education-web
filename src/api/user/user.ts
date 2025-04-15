@@ -35,31 +35,3 @@ export interface PasswordUpdateParams {
 export const updateUserPassword = (data: PasswordUpdateParams) => {
   return request.put('/user/password', data)
 }
-
-// 更新通知设置
-export interface NotificationSettings {
-  emailCourseUpdates: boolean
-  emailPromotions: boolean
-  emailNewsletter: boolean
-  systemComments: boolean
-  systemMessages: boolean
-}
-
-export const updateNotificationSettings = (data: NotificationSettings) => {
-  return request.put('/user/notifications', data)
-}
-
-// 获取用户列表 (管理员)
-export const getUserList = (params: any) => {
-  return request.get('/admin/users', { params })
-}
-
-// 获取用户详情 (管理员)
-export const getUserDetail = (userId: number) => {
-  return request.get(`/admin/users/${userId}`)
-}
-
-// 禁用/启用用户账号 (管理员)
-export const toggleUserStatus = (userId: number, status: string) => {
-  return request.put(`/admin/users/${userId}/status`, { status })
-}

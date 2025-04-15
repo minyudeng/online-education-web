@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { request } from '@/utils/request'
 import type { LoginForm, RegisterForm, UserInfo, LoginResponse } from '@/types/user'
+import {ElMessage} from "element-plus";
 
 const useUserStore = defineStore('user', () => {
     // 状态
@@ -34,6 +35,7 @@ const useUserStore = defineStore('user', () => {
             
             return res
         } catch (error) {
+            ElMessage.error(error.response.data.message)
             return Promise.reject(error)
         }
     }
