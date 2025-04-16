@@ -239,8 +239,7 @@ const handleDelete = (row: any) => {
       ElMessage.success('删除成功')
       fetchMenuList()
     } catch (error) {
-      console.error('删除菜单失败', error)
-      ElMessage.error('删除菜单失败')
+      ElMessage.error(error.response.data.message)
     }
   }).catch(() => {})
 }
