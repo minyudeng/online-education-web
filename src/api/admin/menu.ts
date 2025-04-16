@@ -1,36 +1,27 @@
 import { request } from '@/utils/request'
 
-// 获取菜单列表
+// 获取菜单树
 export const getMenuList = () => {
   return request.get('/user/menus')
 }
 
-// 添加菜单
-export interface MenuForm {
-  parentId: number
-  menuName: string
-  path: string
-  perms: string
-  type: string
-  orderNum: number
-  status: number
+// 获取菜单详情
+export const getMenuDetail = (menuId: string) => {
+  return request.get(`/user/menus/${menuId}`)
 }
 
-export const addMenu = (data: MenuForm) => {
+// 添加菜单
+export const addMenu = (data: any) => {
   return request.post('/user/menus', data)
 }
 
 // 更新菜单
-export interface MenuUpdateForm extends MenuForm {
-  id: number
-}
-
-export const updateMenu = (data: MenuUpdateForm) => {
-  return request.put(`/user/menus/${data.id}`, data)
+export const updateMenu = (menuId: string, data: any) => {
+  return request.put(`/user/menus/${menuId}`, data)
 }
 
 // 删除菜单
-export const deleteMenu = (menuId: number) => {
+export const deleteMenu = (menuId: string) => {
   return request.delete(`/user/menus/${menuId}`)
 }
 

@@ -266,7 +266,7 @@ const submitForm = async () => {
     if (valid) {
       try {
         if (isEdit.value) {
-          await updateMenu(form)
+          await updateMenu(String(form.id),form)
           ElMessage.success('修改成功')
         } else {
           await addMenu(form)

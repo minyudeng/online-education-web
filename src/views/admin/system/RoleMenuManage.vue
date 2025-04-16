@@ -77,7 +77,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, ElTree } from 'element-plus'
-import { getRoleList } from '@/api/admin/role'
+import { getRoleList, listRoles } from '@/api/admin/role'
 import { getMenuList } from '@/api/admin/menu'
 import { getRoleMenus, updateRoleMenus } from '@/api/admin/roleMenu'
 
@@ -105,7 +105,7 @@ const checkedMenuIds = ref([])
 // 获取角色列表
 const fetchRoleList = async () => {
   try {
-    const res = await getRoleList()
+    const res = await listRoles()
     roleList.value = res.data || []
   } catch (error) {
     console.error('获取角色列表失败', error)
