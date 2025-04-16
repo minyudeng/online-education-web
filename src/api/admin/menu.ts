@@ -5,11 +5,6 @@ export const getMenuList = () => {
   return request.get('/user/menus')
 }
 
-// 获取菜单详情
-export const getMenuDetail = (menuId: string) => {
-  return request.get(`/user/menus/${menuId}`)
-}
-
 // 添加菜单
 export const addMenu = (data: any) => {
   return request.post('/user/menus', data)
