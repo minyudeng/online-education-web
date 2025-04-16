@@ -23,10 +23,10 @@ export interface UserInfo {
     avatar?: string
     email?: string
     phone?: string
-    gender?: number
-    birthday?: string
     introduction?: string
     createTime?: string
+    LoginTime?: string,
+    LoginIp?: string
 }
 
 // 登录响应

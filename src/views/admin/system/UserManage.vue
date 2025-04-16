@@ -117,20 +117,25 @@
       v-model="userDetailVisible"
       title="用户详情"
       width="600px"
+      destroy-on-close
     >
       <el-descriptions :column="2" border>
         <el-descriptions-item label="用户ID">{{ userDetail.id }}</el-descriptions-item>
         <el-descriptions-item label="用户名">{{ userDetail.userName }}</el-descriptions-item>
         <el-descriptions-item label="用户昵称">{{ userDetail.nickName }}</el-descriptions-item>
         <el-descriptions-item label="邮箱">{{ userDetail.email }}</el-descriptions-item>
-        <el-descriptions-item label="手机号">{{ userDetail.phone }}</el-descriptions-item>
-        <el-descriptions-item label="角色">{{ userDetail.roleName }}</el-descriptions-item>
+        <el-descriptions-item label="手机号">{{ userDetail.phonenumber }}</el-descriptions-item>
+        <el-descriptions-item label="角色">{{ userDetail.roles }}</el-descriptions-item>
         <el-descriptions-item label="状态">
-          <el-tag :type="userDetail.status === 0 ? 'success' : 'danger'">
-            {{ userDetail.status === 0 ? '正常' : '禁用' }}
+          <el-tag
+              :type="userDetail.status === '0' ? 'success' : 'danger'"
+          >
+            {{ userDetail.status === '0' ? '正常' : '禁用' }}
           </el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="创建时间">{{ userDetail.createTime }}</el-descriptions-item>
+        <el-descriptions-item label="最后登录时间">{{ userDetail.loginTime }}</el-descriptions-item>
+        <el-descriptions-item label="最后登录IP">{{ userDetail.loginIp}}</el-descriptions-item>
       </el-descriptions>
     </el-dialog>
     
@@ -139,29 +144,26 @@
       v-model="roleAssignVisible"
       title="分配角色"
       width="500px"
+      destroy-on-close
     >
       <el-form :model="roleForm" label-width="80px">
         <el-form-item label="用户名">
           <el-input v-model="roleForm.userName" disabled />
         </el-form-item>
         <el-form-item label="角色">
-          <el-checkbox-group v-model="roleForm.roleIds">
-            <el-checkbox 
-              v-for="role in roleOptions" 
-              :key="role.id" 
-              :label="role.id" 
-              :disabled="role.disabled"
-            >
-              {{ role.roleName }}
-            </el-checkbox>
-          </el-checkbox-group>
+          <el-select v-model="roleForm.roleIds" multiple placeholder="请选择角色" style="width: 100%">
+            <el-option
+              v-for="role in roleList"
+              :key="role.id"
+              :label="role.name"
+              :value="role.id"
+            />
+          </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="roleAssignVisible = false">取消</el-button>
-          <el-button type="primary" @click="submitRoleAssign">确定</el-button>
-        </span>
+        <el-button @click="roleAssignVisible = false">取 消</el-button>
+        <el-button type="primary" @click="submitRoleAssign" :loading="roleSubmitting">确 定</el-button>
       </template>
     </el-dialog>
   </div>
@@ -189,21 +191,24 @@ const total = ref(0)
 
 // 用户详情
 const userDetailVisible = ref(false)
-const userDetail = ref<UserInfo>({
+const userDetail = ref({
   id: '',
   userName: '',
   nickName: '',
   email: '',
-  phone: '',
-  roleName: '',
-  status: 0,
+  phonenumber: '',
+  roles: '',
+  status: '',
   createTime: '',
-  avatar: ''
+  avatar: '',
+  loginTime:'',
+  loginIp:''
 })
 
 // 角色分配
 const roleAssignVisible = ref(false)
-const roleOptions = ref<any[]>([])
+const roleList = ref<{id: string, name: string, roleKey: string}[]>([])
+const roleSubmitting = ref(false)
 const roleForm = reactive({
   userId: '',
   userName: '',
@@ -214,9 +219,10 @@ const roleForm = reactive({
 const getList = async () => {
   loading.value = true
   try {
-    const res = await import('@/api/admin/user').then(m => m.getUserList(queryParams))
+    // 使用动态导入时，请确保API模块存在
+    const userApi = await import('@/api/admin/user')
+    const res = await userApi.getUserList(queryParams)
     userList.value = res.list || []
-    console.log(userList.value)
     total.value = res.total || 0
   } catch (error) {
     console.error('获取用户列表失败', error)
@@ -251,27 +257,12 @@ const handleCurrentChange = (page: number) => {
   getList()
 }
 
-// 修改用户状态
-const handleStatusChange = async (row: UserInfo, newStatus: number) => {
-  const originalStatus = row.status
-  row.status = newStatus
-  
-  try {
-    await import('@/api/admin/user').then(m => m.changeUserStatus(row.id, { status: newStatus }))
-    ElMessage.success('修改用户状态成功')
-  } catch (error) {
-    console.error('修改用户状态失败', error)
-    ElMessage.error('修改用户状态失败')
-    // 恢复状态
-    row.status = originalStatus
-  }
-}
-
 // 查看用户详情
-const handleDetail = async (id: String) => {
+const handleDetail = async (id: string) => {
   try {
-    const res = await import('@/api/admin/user').then(m => m.getUserDetail(String(id)))
-    userDetail.value = res.data
+    const userApi = await import('@/api/admin/user')
+    const res = await userApi.getUserDetail(id)
+    userDetail.value = res
     userDetailVisible.value = true
   } catch (error) {
     console.error('获取用户详情失败', error)
@@ -279,40 +270,67 @@ const handleDetail = async (id: String) => {
   }
 }
 
-// 分配角色
-const handleRoleAssign = async (row: UserInfo) => {
-  roleForm.userId = row.id
-  roleForm.userName = row.userName
+// 加载所有角色
+const loadRoles = async () => {
+  try {
+    const userApi = await import('@/api/admin/role')
+    const res = await userApi.getAllRoles()
+    roleList.value = res || []
+  } catch (error) {
+    console.error('获取角色列表失败', error)
+    ElMessage.error('获取角色列表失败')
+  }
+}
+
+// 处理角色分配
+const handleRoleAssign = async (id: string) => {
+  roleForm.userId = id
   roleForm.roleIds = []
   
   try {
-    // 获取角色列表
-    const res = await import('@/api/admin/role').then(m => m.listRoles())
-    roleOptions.value = res.data || []
+    // 加载角色列表
+    await loadRoles()
     
-    // 获取用户已分配的角色
-    const userRes = await import('@/api/admin/user').then(m => m.getUserDetail(row.id))
-    if (userRes.data.roles) {
-      roleForm.roleIds = userRes.data.roles.map((role: any) => role.id)
+    // 获取用户详情
+    const userApi = await import('@/api/admin/user')
+    const res = await userApi.getUserDetail(id)
+    roleForm.userName = res.userName
+    
+    // 获取用户当前角色
+    const userRolesRes = await userApi.getUserRoles(id)
+    if (userRolesRes && userRolesRes.length > 0) {
+      // 设置已选择的角色ID
+      roleForm.roleIds = userRolesRes.map((role: {id: string}) => role.id)
     }
     
     roleAssignVisible.value = true
   } catch (error) {
-    console.error('获取角色数据失败', error)
-    ElMessage.error('获取角色数据失败')
+    console.error('加载用户角色数据失败', error)
+    ElMessage.error('加载用户角色数据失败')
   }
 }
 
 // 提交角色分配
 const submitRoleAssign = async () => {
+  if (!roleForm.userId) {
+    ElMessage.warning('用户ID不能为空')
+    return
+  }
+  
+  roleSubmitting.value = true
   try {
-    await import('@/api/admin/user').then(m => m.assignUserRoles(roleForm.userId, roleForm.roleIds))
-    ElMessage.success('分配角色成功')
+    const userApi = await import('@/api/admin/user')
+    await userApi.assignUserRoles(roleForm.userId, roleForm.roleIds)
+    ElMessage.success('角色分配成功')
     roleAssignVisible.value = false
+    
+    // 刷新用户列表
     getList()
   } catch (error) {
-    console.error('分配角色失败', error)
-    ElMessage.error('分配角色失败')
+    console.error('角色分配失败', error)
+    ElMessage.error('角色分配失败')
+  } finally {
+    roleSubmitting.value = false
   }
 }
 

@@ -21,3 +21,8 @@ export const changeUserStatus = (userId: string, data: { status: number }) => {
 export const assignUserRoles = (userId: string, roleIds: string[]) => {
   return request.put(`/user/${userId}/roles`, { roleIds })
 }
+
+// 获取用户角色
+export const getUserRoles = (userId: string) => {
+  return request.get(`/user/${userId}/roles`)
+}
