@@ -1,43 +1,76 @@
-// 登录表单
-export interface LoginForm {
+// 基础用户信息
+export interface BaseUserInfo {
+    id: string
     userName: string
-    password: string
-    captcha?: string
-    rememberMe?: boolean
+    status?: string
+    createTime?: string
 }
-// 注册表单
-export interface RegisterForm {
-    userName: string
+
+// 用户个人资料
+export interface UserProfile {
+    userId: string
     nickName: string
-    password: string
-    confirmPassword: string
-    email: string
+    realName?: string
+    gender?: string
+    birthday?: string
+    email?: string
     phone?: string
-    captcha?: string
+    avatar?: string
+    address?: string
+    education?: string
+    introduction?: string
+    createTime?: string
+    updateTime?: string
 }
-// 用户信息
+
+// 完整用户信息 (基础信息 + 个人资料)
 export interface UserInfo {
     id: string
     userName: string
+    status?: string
+    createTime?: string
     nickName: string
-    avatar?: string
     email?: string
     phone?: string
+    avatar?: string
     introduction?: string
-    createTime?: string
-    LoginTime?: string,
-    LoginIp?: string
+    realName?: string
+    gender?: string
+    birthday?: string
+    address?: string
+    education?: string
+    loginTime?: string
+    loginIp?: string
+    roles?: string[]
 }
 
 // 登录响应
 export interface LoginResponse {
-    userId: number
-    userName: string | null
-    nickName: string
-    avatar: string | null
     token: string
     tokenType: string
     expiresIn: number
+    userId: string
+    userName: string
+    nickName: string
+    avatar?: string
     roles: string[]
     permissions: string[]
+}
+
+// 登录请求
+export interface LoginRequest {
+    userName: string
+    password: string
+    captcha?: string
+}
+
+// 注册请求
+export interface RegisterRequest {
+    userName: string
+    password: string
+    confirmPassword: string
+    nickName: string
+    email?: string
+    phoneNumber?: string
+    captcha?: string
 }

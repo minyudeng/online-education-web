@@ -123,9 +123,14 @@
         <el-descriptions-item label="用户ID">{{ userDetail.id }}</el-descriptions-item>
         <el-descriptions-item label="用户名">{{ userDetail.userName }}</el-descriptions-item>
         <el-descriptions-item label="用户昵称">{{ userDetail.nickName }}</el-descriptions-item>
+        <el-descriptions-item label="角色">{{ userDetail.roles }}</el-descriptions-item>
         <el-descriptions-item label="邮箱">{{ userDetail.email }}</el-descriptions-item>
         <el-descriptions-item label="手机号">{{ userDetail.phonenumber }}</el-descriptions-item>
-        <el-descriptions-item label="角色">{{ userDetail.roles }}</el-descriptions-item>
+        <el-descriptions-item label="真实姓名">{{ userDetail.realName }}</el-descriptions-item>
+        <el-descriptions-item label="性别">{{ userDetail.gender === 'M' ? '男' : userDetail.gender === 'F' ? '女' : '-'   }}</el-descriptions-item>
+        <el-descriptions-item label="生日">{{ userDetail.birthday }}</el-descriptions-item>
+        <el-descriptions-item label="地址">{{ userDetail.address }}</el-descriptions-item>
+        <el-descriptions-item label="教育背景">{{ userDetail.education }}</el-descriptions-item>
         <el-descriptions-item label="状态">
           <el-tag
               :type="userDetail.status === '0' ? 'success' : 'danger'"
@@ -136,6 +141,7 @@
         <el-descriptions-item label="创建时间">{{ userDetail.createTime }}</el-descriptions-item>
         <el-descriptions-item label="最后登录时间">{{ userDetail.loginTime }}</el-descriptions-item>
         <el-descriptions-item label="最后登录IP">{{ userDetail.loginIp}}</el-descriptions-item>
+        <el-descriptions-item label="个人介绍">{{ userDetail.introduction }}</el-descriptions-item>
       </el-descriptions>
     </el-dialog>
     
@@ -197,7 +203,13 @@ const userDetail = ref({
   nickName: '',
   email: '',
   phonenumber: '',
-  roles: '',
+  realName: '',
+  gender: '',
+  birthday: '',
+  address:'',
+  education:'',
+  introduction:'',
+  roles: [],
   status: '',
   createTime: '',
   avatar: '',

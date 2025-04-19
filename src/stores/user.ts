@@ -35,7 +35,7 @@ const useUserStore = defineStore('user', () => {
             
             return res
         } catch (error) {
-            ElMessage.error(error.response.data.message)
+            ElMessage.error("账号或密码错误")
             return Promise.reject(error)
         }
     }

@@ -80,8 +80,8 @@ service.interceptors.response.use(
         // 处理网络错误
         let errorMessage = '网络错误，请稍后重试'
         // TODO 处理后端返回的错误
-
-        return Promise.reject(error)
+        console.log(error.response.data.message)
+        return Promise.reject(error.response.data.message)
     }
 )
 

@@ -318,9 +318,7 @@ const handleLogin = async () => {
           userName: response.nickName || response.username || '用户',
           avatar: response.avatar || '/src/assets/default-avatar.png'
         })
-        
-        // 可以根据需要重定向到特定页面
-        // router.push('/dashboard')
+
       } catch (error) {
         const errorMsg = error instanceof Error ? error.message : '登录失败，请重试'
         ElMessage.error(errorMsg)

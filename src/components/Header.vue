@@ -36,9 +36,6 @@
                 <el-dropdown-item @click="goToProfile">
                   <el-icon><User /></el-icon> 个人中心
                 </el-dropdown-item>
-                <el-dropdown-item>
-                  <el-icon><ShoppingCart /></el-icon> 我的课程
-                </el-dropdown-item>
                 <el-dropdown-item @click="goToSettings">
                   <el-icon><Setting /></el-icon> 账户设置
                 </el-dropdown-item>

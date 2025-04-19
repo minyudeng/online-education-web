@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Home from '../views/Home.vue'
 import useUserStore from '@/stores/user'
+import {ElMessage} from "element-plus";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -17,7 +18,7 @@ const router = createRouter({
       redirect: '/admin/dashboard',
       meta: { 
         requiresAuth: true,
-        requiresAdmin: true,
+        requiredRoles: ['ADMIN'],
         title: '后台管理'
       },
       children: [
@@ -68,19 +69,30 @@ router.beforeEach((to, from, next) => {
   // 身份验证检查
   const userStore = useUserStore()
   const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
-  const requiresAdmin = to.matched.some(record => record.meta.requiresAdmin)
   
+  // 首先检查是否需要登录
   if (requiresAuth && !userStore.token) {
-    // 未登录，重定向到登录页
-    console.log("未登录，重定向到登录页")
-    next({ name: 'login', query: { redirect: to.fullPath } })
-  } else if (requiresAdmin && !userStore.roles.includes('ADMIN')) {
-    console.log("非管理员，无访问权限" + userStore.roles)
-    // 非管理员，无访问权限
+    ElMessage.warning("未登录，请登录后再试")
     next({ name: 'home' })
-  } else {
-    next()
+    return
   }
+  
+  // 收集所有需要的角色
+  const requiredRoles: string[] = []
+  to.matched.forEach(record => {
+    if (record.meta.requiredRoles) {
+      requiredRoles.push(...(record.meta.requiredRoles as string[]))
+    }
+  })
+  
+  // 如果需要特定角色且用户没有所需角色，拒绝访问
+  if (requiredRoles.length > 0 && !requiredRoles.some(role => userStore.roles.includes(role))) {
+    ElMessage.warning(`访问权限不足，需要 ${requiredRoles.join(' 或 ')} 角色`)
+    next({ name: 'home' })
+    return
+  }
+  
+  next()
 })
 
 export default router
