@@ -2,24 +2,16 @@
 <template>
   <div class="app">
     <!-- 只在非管理页面显示公共Header -->
-    <MyHeader v-if="!isAdminRoute" />
-    <div class="main-container" :class="{'admin-container': isAdminRoute}">
-      <router-view />
-    </div>
+    <MyHeader />
+    <router-view />
   </div>
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { defineAsyncComponent } from 'vue'
 
 const MyHeader = defineAsyncComponent(() => import('./components/Header.vue'))
-const route = useRoute()
 
-// 判断当前是否为管理页面路由
-const isAdminRoute = computed(() => {
-  return route.path.startsWith('/admin')
-})
 </script>
 
 <style>
@@ -39,13 +31,5 @@ body {
 
 .app {
   min-height: 100vh;
-}
-
-.main-container {
-  padding-top: 60px; /* 普通页面需要为顶部导航预留空间 */
-}
-
-.admin-container {
-  padding-top: 0 !important; /* 管理页面不需要顶部内边距 */
 }
 </style>

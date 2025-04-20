@@ -45,28 +45,7 @@
       <el-container>
         <!-- 顶部导航 -->
         <el-header class="header">
-          <div class="header-left">
-            <el-button @click="toggleCollapse" circle plain>
-              <el-icon><Fold /></el-icon>
-            </el-button>
-          </div>
-          <div class="header-right">
-            <el-dropdown trigger="click">
-              <div class="avatar-wrapper">
-                <el-avatar :size="36" :src="userStore.userInfo?.avatar || ''" />
-                <span class="username">{{ userStore.userInfo?.nickName || userStore.userInfo?.userName }}</span>
-                <el-icon><ArrowDown /></el-icon>
-              </div>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item @click="handlePersonalInfo">个人信息</el-dropdown-item>
-                  <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </div>
         </el-header>
-        
         <!-- 主内容区 -->
         <el-main class="main">
           <router-view />
@@ -77,44 +56,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
-import { Fold, Grid, Setting, User, Menu, ArrowDown } from '@element-plus/icons-vue'
-import useUserStore from '@/stores/user'
+import { computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { Grid, Setting, User, Menu } from '@element-plus/icons-vue'
 import '@/assets/admin.css'
 
-const router = useRouter()
 const route = useRoute()
-const userStore = useUserStore()
 
-// 侧边栏折叠状态
-const isCollapse = ref(false)
-const toggleCollapse = () => {
-  isCollapse.value = !isCollapse.value
-}
 
 // 当前激活的菜单
 const activeMenu = computed(() => {
   return route.path
 })
-
-// 个人信息
-const handlePersonalInfo = () => {
-  router.push('/user/profile')
-}
-
-// 退出登录
-const handleLogout = () => {
-  ElMessageBox.confirm('确定要退出登录吗?', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    userStore.logout()
-    router.push('/login')
-  }).catch(() => {})
-}
 
 // 确保样式加载
 onMounted(() => {
@@ -169,16 +122,6 @@ onMounted(() => {
   padding: 0 20px;
   box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
   background-color: #fff;
-}
-
-.avatar-wrapper {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
-
-.username {
-  margin: 0 5px;
 }
 
 .main {
