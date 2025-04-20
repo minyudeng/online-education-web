@@ -31,7 +31,7 @@ export interface UserInfo {
     createTime?: string
     nickName: string
     email?: string
-    phone?: string
+    phonenumber?: string
     avatar?: string
     introduction?: string
     realName?: string

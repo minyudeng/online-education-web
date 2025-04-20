@@ -42,7 +42,7 @@
         <el-table-column label="用户名" prop="userName" />
         <el-table-column label="用户昵称" prop="nickName" />
         <el-table-column label="邮箱" prop="email" />
-        <el-table-column label="手机号" prop="phone" />
+        <el-table-column label="手机号" prop="phonenumber" />
         <el-table-column label="角色" prop="roles" width="100">
           <template #default="scope">
             <el-tag

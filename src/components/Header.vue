@@ -42,6 +42,9 @@
                 <el-dropdown-item v-if="userStore.roles.includes('ADMIN')" @click="goToAdmin">
                   <el-icon><Operation /></el-icon> 后台管理
                 </el-dropdown-item>
+                <el-dropdown-item v-if="userStore.roles.includes('TEACHER')" @click="goToTeacher">
+                  <el-icon><Operation /></el-icon> 教师后台
+                </el-dropdown-item>
                 <el-dropdown-item divided @click="logout">
                   <el-icon><SwitchButton /></el-icon> 退出登录
                 </el-dropdown-item>
