@@ -203,6 +203,16 @@ const logout = async () => {
 const goToAdmin = () =>{
   router.push('/admin')
 }
+
+// 跳转到个人中心
+const goToProfile = () => {
+  router.push('/user/profile')
+}
+
+// 跳转到账户设置
+const goToSettings = () => {
+  router.push('/user/settings')
+}
 </script>
 
 <style scoped>

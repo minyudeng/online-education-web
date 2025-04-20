@@ -49,6 +49,29 @@ const router = createRouter({
       ]
     },
     {
+      path: '/user',
+      name: 'user',
+      component: () => import('../layouts/UserLayout.vue'),
+      meta: {
+        requiresAuth: true,
+        title: '用户中心'
+      },
+      children: [
+        {
+          path: 'profile',
+          name: 'userProfile',
+          component: () => import('../views/user/Profile.vue'),
+          meta: { title: '个人中心' }
+        },
+        {
+          path: 'settings',
+          name: 'userSettings',
+          component: () => import('../views/user/Settings.vue'),
+          meta: { title: '账户设置' }
+        }
+      ]
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'notFound',
       component: () => import('../views/NotFound.vue'),
