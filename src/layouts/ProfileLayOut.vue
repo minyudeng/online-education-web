@@ -1,5 +1,5 @@
 <template>
- 个人中心
+  <router-view />
 </template>
 
 <script setup lang="ts">

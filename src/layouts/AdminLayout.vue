@@ -89,7 +89,6 @@ const toggleCollapse = () => {
 }
 
 // 组件挂载时的操作
-// 使用onMounted之前确保正确导入
 document.body.className = 'admin-page'
 </script>
 

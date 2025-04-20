@@ -1,7 +1,5 @@
-<!-- 修改App.vue如下 -->
 <template>
   <div class="app">
-    <!-- 只在非管理页面显示公共Header -->
     <MyHeader />
     <router-view />
   </div>
