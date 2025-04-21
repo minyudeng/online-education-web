@@ -79,8 +79,7 @@ const router = createRouter({
           meta: { title: '账户设置' }
         }
       ]
-    },
-    {
+    },{
       path: '/:pathMatch(.*)*',
       name: 'notFound',
       component: () => import('../views/NotFound.vue'),
