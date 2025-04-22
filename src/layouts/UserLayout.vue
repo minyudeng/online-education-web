@@ -10,8 +10,6 @@
 
 <style scoped>
 .user-layout {
-  min-height: 100%;
-  padding: 20px;
   margin-top: 60px; /* 为顶部Header预留空间 */
 }
 </style> 

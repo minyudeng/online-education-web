@@ -14,7 +14,7 @@ export interface UserProfile {
     gender?: string
     birthday?: string
     email?: string
-    phone?: string
+    phonenumber?: string
     avatar?: string
     address?: string
     education?: string

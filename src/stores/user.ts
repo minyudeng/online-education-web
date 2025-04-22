@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { request } from '@/utils/request'
-import type { LoginForm, RegisterForm, UserInfo, LoginResponse } from '@/types/user'
+import type { UserInfo, LoginResponse } from '@/types/user'
 import {ElMessage} from "element-plus";
 
 const useUserStore = defineStore('user', () => {
@@ -12,7 +12,7 @@ const useUserStore = defineStore('user', () => {
     const permissions = ref<string[]>([])
 
     // 登录
-    const login = async (loginForm: LoginForm) => {
+    const login = async (loginForm : FormData) => {
         try {
             const res = await request.post<LoginResponse>('/auth/login', loginForm)
             token.value = res.token
@@ -65,7 +65,7 @@ const useUserStore = defineStore('user', () => {
     }
 
     // 注册
-    const register = async (registerForm: RegisterForm) => {
+    const register = async (registerForm: FormData) => {
         return await request.post('/auth/register', registerForm)
     }
 

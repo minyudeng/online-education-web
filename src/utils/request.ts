@@ -20,11 +20,13 @@ service.interceptors.request.use(
     (config: InternalAxiosRequestConfig) => {
         // 从Pinia获取token
         const userStore = useUserStore()
-        const token = userStore.token
-
+        const token = userStore.token || localStorage.getItem('token')
+        
         if (token) {
             // 设置token到请求头
             config.headers.Authorization = `Bearer ${token}`
+        } else {
+            console.warn('请求未携带token: ', config.url)
         }
 
         // 请求loading
@@ -60,8 +62,9 @@ service.interceptors.response.use(
                 const userStore = useUserStore()
                 // 清除用户信息
                 userStore.logout()
-                // 重定向到登录页
-                window.location.href = '/login'
+                // 重定向到首页
+                window.location.href = '/'
+                ElMessage.warning("登录已过期，请重新登录")
             }
 
             return Promise.reject(new Error(res.message || '请求出错'))
@@ -79,9 +82,14 @@ service.interceptors.response.use(
 
         // 处理网络错误
         let errorMessage = '网络错误，请稍后重试'
-        // TODO 处理后端返回的错误
-        console.log(error.response.data.message)
-        return Promise.reject(error.response.data.message)
+        
+        // 如果有响应数据
+        if (error.response && error.response.data) {
+            const data = error.response.data as any
+            return Promise.reject(data.message || errorMessage)
+        }
+        
+        return Promise.reject(errorMessage)
     }
 )
 

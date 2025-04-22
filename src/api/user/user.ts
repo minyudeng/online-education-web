@@ -2,7 +2,7 @@ import { request } from '@/utils/request'
 
 // 获取用户个人资料
 export const getUserProfile = () => {
-  return request.get('/user/profile')
+  return request.get('/user/profile/current')
 }
 
 // 更新用户头像
@@ -16,9 +16,12 @@ export const updateUserAvatar = (formData: FormData) => {
 
 // 更新用户基本信息
 export interface UserProfileUpdateParams {
-  nickName: string
-  email: string
-  phone?: string
+  userId: string
+  nickName?: string
+  realName?: string
+  gender?: string
+  birthday?: string
+  education?: string
   introduction?: string
 }
 

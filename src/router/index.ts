@@ -104,7 +104,7 @@ router.beforeEach((to, from, next) => {
   // 首先检查是否需要登录
   if (requiresAuth && !userStore.token) {
     ElMessage.warning("未登录，请登录后再试")
-    next({ name: 'home' })
+    next({ path: '/' })
     return
   }
   
@@ -119,7 +119,6 @@ router.beforeEach((to, from, next) => {
   // 如果需要特定角色且用户没有所需角色，拒绝访问
   if (requiredRoles.length > 0 && !requiredRoles.some(role => userStore.roles.includes(role))) {
     ElMessage.warning(`访问权限不足，需要 ${requiredRoles.join(' 或 ')} 角色`)
-    next({ name: 'home' })
     return
   }
   
