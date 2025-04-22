@@ -88,8 +88,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElLoading } from 'element-plus'
 import { 
   Search, 
-  User, 
-  ShoppingCart, 
+  User,
   Setting, 
   SwitchButton,
   Key,

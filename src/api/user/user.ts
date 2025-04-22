@@ -7,7 +7,7 @@ export const getUserProfile = () => {
 
 // 更新用户头像
 export const updateUserAvatar = (formData: FormData) => {
-  return request.post('/user/avatar', formData, {
+  return request.post('/user/profile/avatar', formData, {
     headers: {
       'Content-Type': 'multipart/form-data'
     }
