@@ -347,13 +347,14 @@ const handleAvatarUpload = async (options) => {
 
   try {
     const res = await updateUserAvatar(formData)
-    userProfile.avatar = res.data.url
+    userProfile.avatar = res.url
     ElMessage.success('头像上传成功')
     // 更新Pinia中的头像
     if (userStore.userInfo) {
-      userStore.userInfo.avatar = res.data.url
+      userStore.userInfo.avatar = res.url
     }
   } catch (error) {
+    console.log(error)
     ElMessage.error('头像上传失败')
   }
 }

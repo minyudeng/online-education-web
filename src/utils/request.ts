@@ -51,7 +51,7 @@ service.interceptors.response.use(
     (response: AxiosResponse) => {
         ElLoading.service().close()
         const res = response.data
-
+        console.log(response)
         // 根据后端接口规范定义错误处理
         if (res.code !== 200) {
             // 不在这里显示错误消息，而是返回Promise.reject，让调用处决定如何处理错误
@@ -78,6 +78,17 @@ service.interceptors.response.use(
         // 处理取消请求的情况
         if (axios.isCancel(error)) {
             return Promise.reject(error)
+        }
+        
+        // 处理401未授权状态
+        if (error.response && error.response.status === 401) {
+            const userStore = useUserStore()
+            // 清除用户信息
+            userStore.logout()
+            // 重定向到首页
+            window.location.href = '/'
+            ElMessage.warning("登录已过期，请重新登录")
+            return Promise.reject("登录已过期，请重新登录")
         }
 
         // 处理网络错误
