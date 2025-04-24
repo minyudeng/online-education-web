@@ -40,18 +40,6 @@ const useUserStore = defineStore('user', () => {
         }
     }
 
-    // 获取用户信息
-    const getUserInfo = async () => {
-        try {
-            const res = await request.get('/user/info')
-            userInfo.value = res.user
-            roles.value = res.roles
-            return res
-        } catch (error) {
-            return Promise.reject(error)
-        }
-    }
-
     // 登出
     const logout = () => {
         token.value = ''
@@ -75,7 +63,6 @@ const useUserStore = defineStore('user', () => {
         roles,
         permissions,
         login,
-        getUserInfo,
         logout,
         register
     }

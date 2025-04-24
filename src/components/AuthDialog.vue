@@ -119,7 +119,6 @@
 import { ref, reactive } from 'vue'
 import type { FormInstance } from 'element-plus'
 import { ElMessage } from 'element-plus'
-import type { LoginForm, RegisterForm} from '@/types/user'
 import { sendRegisterCaptcha } from '@/api/auth/auth'
 import useUserStore from '@/stores/user'
 

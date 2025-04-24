@@ -407,8 +407,8 @@ const submitProfileForm = async () => {
         await updateUserProfile(profileData)
         ElMessage.success('个人资料更新成功')
 
-        // 更新Pinia
-        await userStore.getUserInfo()
+        // TODO 更新Pinia
+
       } catch (error: any) {
         if (error.response && error.response.data) {
           ElMessage.error(error.response.data.message || '个人资料更新失败')
