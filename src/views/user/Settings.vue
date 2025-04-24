@@ -349,10 +349,8 @@ const handleAvatarUpload = async (options) => {
     const res = await updateUserAvatar(formData)
     userProfile.avatar = res.url
     ElMessage.success('头像上传成功')
-    // 更新Pinia中的头像
-    if (userStore.userInfo) {
-      userStore.userInfo.avatar = res.url
-    }
+    // 更新Pinia
+    await userStore.updateUser()
   } catch (error) {
     console.log(error)
     ElMessage.error('头像上传失败')
@@ -406,9 +404,8 @@ const submitProfileForm = async () => {
 
         await updateUserProfile(profileData)
         ElMessage.success('个人资料更新成功')
-
-        // TODO 更新Pinia
-
+        // 更新Pinia
+        await userStore.updateUser()
       } catch (error: any) {
         if (error.response && error.response.data) {
           ElMessage.error(error.response.data.message || '个人资料更新失败')

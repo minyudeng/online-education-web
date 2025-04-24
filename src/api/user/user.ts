@@ -5,6 +5,11 @@ export const getUserProfile = () => {
   return request.get('/user/profile/current')
 }
 
+// 获取用户信息
+export const getUserInfo = () => {
+  return request.get('/user/info')
+}
+
 // 更新用户头像
 export const updateUserAvatar = (formData: FormData) => {
   return request.post('/user/profile/avatar', formData, {

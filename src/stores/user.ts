@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { request } from '@/utils/request'
 import type { UserInfo, LoginResponse } from '@/types/user'
 import {ElMessage} from "element-plus";
+import { getUserInfo } from '@/api/user/user.ts'
 
 const useUserStore = defineStore('user', () => {
     // 状态
@@ -57,6 +58,24 @@ const useUserStore = defineStore('user', () => {
         return await request.post('/auth/register', registerForm)
     }
 
+    // 更新用户信息
+    const updateUser = async () => {
+        const res = await getUserInfo()
+        console.log(res)
+        // 保存用户信息
+        userInfo.value = {
+            id: res.id.toString(),
+            userName: res.userName || '',
+            nickName: res.nickName || '',
+            avatar: res.avatar || ''
+        }
+        // 存储到本地存储
+        localStorage.setItem('token', res.token)
+        localStorage.setItem('userInfo', JSON.stringify(userInfo.value))
+        localStorage.setItem('roles', JSON.stringify(roles.value))
+        localStorage.setItem('permissions', JSON.stringify(permissions.value))
+    }
+
     return {
         token,
         userInfo,
@@ -64,7 +83,8 @@ const useUserStore = defineStore('user', () => {
         permissions,
         login,
         logout,
-        register
+        register,
+        updateUser,
     }
 })
 
