@@ -51,20 +51,22 @@ const getTagForCourse = computed(() => {
 <style scoped>
 .course-card {
   background-color: #fff;
-  border-radius: 12px;
+  border-radius: var(--border-radius-medium);
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
   transition: all 0.3s ease;
   cursor: pointer;
   position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
+  border: 1px solid rgba(0, 0, 0, 0.02);
 }
 
 .course-card:hover {
   transform: translateY(-8px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+  border-color: var(--color-primary-bg);
 }
 
 .course-image {
@@ -101,7 +103,7 @@ const getTagForCourse = computed(() => {
 }
 
 .course-info {
-  padding: 16px;
+  padding: 20px;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -111,7 +113,7 @@ const getTagForCourse = computed(() => {
   margin: 0 0 12px;
   font-size: 16px;
   font-weight: bold;
-  color: #303133;
+  color: #333;
   line-height: 1.4;
   height: 45px;
   overflow: hidden;
@@ -123,8 +125,8 @@ const getTagForCourse = computed(() => {
 
 .course-instructor {
   font-size: 14px;
-  color: #606266;
-  margin-bottom: 10px;
+  color: #666;
+  margin-bottom: 12px;
   display: flex;
   align-items: center;
 }
@@ -135,7 +137,7 @@ const getTagForCourse = computed(() => {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background-color: #409EFF;
+  background-color: var(--color-primary);
   margin-right: 6px;
 }
 
@@ -144,7 +146,7 @@ const getTagForCourse = computed(() => {
   align-items: center;
   font-size: 14px;
   color: #ff9900;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .course-rating span {
@@ -170,7 +172,7 @@ const getTagForCourse = computed(() => {
 }
 
 .free {
-  color: #67c23a;
+  color: var(--color-primary);
 }
 
 /* 课程标签 */
@@ -179,7 +181,7 @@ const getTagForCourse = computed(() => {
   position: absolute;
   top: 10px;
   right: -30px;
-  background-color: #409EFF;
+  background-color: var(--color-primary);
   color: #fff;
   padding: 2px 30px;
   font-size: 12px;
@@ -203,6 +205,6 @@ const getTagForCourse = computed(() => {
 }
 
 .course-card[data-tag="免费"]::before {
-  background-color: #e6a23c;
+  background-color: var(--color-primary);
 }
 </style> 

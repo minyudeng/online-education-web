@@ -10,6 +10,12 @@
 
   --vt-c-indigo: #2c3e50;
 
+  /* 添加薄荷绿主题色 */
+  --vt-c-teal: #38b2ac;
+  --vt-c-teal-light: #4fd1c5;
+  --vt-c-teal-dark: #2c7a7b;
+  --vt-c-teal-mute: #e6fffa;
+
   --vt-c-divider-light-1: rgba(60, 60, 60, 0.29);
   --vt-c-divider-light-2: rgba(60, 60, 60, 0.12);
   --vt-c-divider-dark-1: rgba(84, 84, 84, 0.65);
@@ -33,7 +39,18 @@
   --color-heading: var(--vt-c-text-light-1);
   --color-text: var(--vt-c-text-light-1);
 
+  /* 添加主题色语义变量 */
+  --color-primary: var(--vt-c-teal);
+  --color-primary-light: var(--vt-c-teal-light);
+  --color-primary-dark: var(--vt-c-teal-dark);
+  --color-primary-bg: var(--vt-c-teal-mute);
+
   --section-gap: 160px;
+  
+  /* 添加圆角变量 */
+  --border-radius-small: 8px;
+  --border-radius-medium: 12px;
+  --border-radius-large: 16px;
 }
 
 @media (prefers-color-scheme: dark) {

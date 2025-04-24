@@ -223,7 +223,8 @@ const newCourses = ref([
 <style scoped>
 .home {
   width: 100%;
-  background-color: #f5f7fa;
+  background-color: #f9fafb;
+  padding-top: 60px; /* 与header高度一致 */
 }
 
 .content {
@@ -236,8 +237,8 @@ const newCourses = ref([
   display: flex;
   margin-bottom: 30px;
   position: relative;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+  border-radius: var(--border-radius-large);
   overflow: hidden;
 }
 
@@ -245,7 +246,7 @@ const newCourses = ref([
   width: 200px;
   height: 300px;
   background-color: #fff;
-  border-radius: 8px 0 0 8px;
+  border-radius: var(--border-radius-large) 0 0 var(--border-radius-large);
   z-index: 100;
   position: relative;
 }
@@ -273,9 +274,9 @@ const newCourses = ref([
 
 .category-list li:hover .category-item,
 .category-list li.active .category-item {
-  background-color: #ecf5ff;
-  color: #409EFF;
-  border-left: 3px solid #409EFF;
+  background-color: var(--color-primary-bg);
+  color: var(--color-primary);
+  border-left: 3px solid var(--color-primary);
 }
 
 .subcategory-panel {
@@ -285,8 +286,8 @@ const newCourses = ref([
   width: 400px;
   height: 300px;
   background-color: #fff;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-  border-radius: 0 8px 8px 0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border-radius: 0 var(--border-radius-large) var(--border-radius-large) 0;
   padding: 20px;
   z-index: 150;
   transition: all 0.3s ease;
@@ -295,7 +296,7 @@ const newCourses = ref([
 .subcategory-panel h4 {
   margin: 0 0 15px 0;
   font-size: 18px;
-  color: #409EFF;
+  color: var(--color-primary);
   padding-bottom: 10px;
   border-bottom: 1px solid #eee;
 }
@@ -311,20 +312,20 @@ const newCourses = ref([
 .subcategory-item {
   cursor: pointer;
   padding: 8px 12px;
-  border-radius: 4px;
+  border-radius: var(--border-radius-small);
   transition: all 0.25s;
   font-size: 14px;
 }
 
 .subcategory-item:hover {
-  background-color: #ecf5ff;
-  color: #409EFF;
+  background-color: var(--color-primary-bg);
+  color: var(--color-primary);
   transform: translateX(3px);
 }
 
 .carousel {
   flex: 1;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--border-radius-large) var(--border-radius-large) 0;
   overflow: hidden;
 }
 
@@ -344,23 +345,23 @@ const newCourses = ref([
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   background: linear-gradient(to right, rgba(0,0,0,0.7), rgba(0,0,0,0));
   padding: 10px 20px;
-  border-radius: 4px;
+  border-radius: var(--border-radius-small);
   backdrop-filter: blur(2px);
 }
 
 .course-section {
   margin-bottom: 40px;
   background-color: #fff;
-  border-radius: 8px;
-  padding: 20px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  border-radius: var(--border-radius-large);
+  padding: 25px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
 }
 
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 25px;
   border-bottom: 1px solid #f0f0f0;
   padding-bottom: 15px;
 }
@@ -368,7 +369,7 @@ const newCourses = ref([
 .section-header h2 {
   margin: 0;
   font-size: 22px;
-  color: #333;
+  color: #444;
   position: relative;
   padding-left: 15px;
 }
@@ -381,13 +382,17 @@ const newCourses = ref([
   transform: translateY(-50%);
   width: 4px;
   height: 20px;
-  background-color: #409EFF;
+  background-color: var(--color-primary);
   border-radius: 2px;
+}
+
+.section-header :deep(.el-button) {
+  color: var(--color-primary);
 }
 
 .course-list {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  gap: 25px;
 }
 </style> 

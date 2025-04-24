@@ -222,7 +222,7 @@ const goToSettings = () => {
   width: 100%;
   height: 60px;
   background-color: #fff;
-  box-shadow: 0 2px 15px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
   z-index: 1000;
 }
 
@@ -254,8 +254,7 @@ const goToSettings = () => {
 .logo span {
   font-size: 20px;
   font-weight: bold;
-  color: #409EFF;
-  background: linear-gradient(to right, #409EFF, #66b1ff);
+  background: linear-gradient(to right, var(--color-primary-dark), var(--color-primary));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -272,16 +271,23 @@ const goToSettings = () => {
 }
 
 .search-input :deep(.el-input__inner) {
-  border-radius: 20px 0 0 20px;
+  border-radius: var(--border-radius-small) 0 0 var(--border-radius-small);
+  border-color: #e8e8e8;
   transition: all 0.3s;
 }
 
 .search-input :deep(.el-input-group__append) {
-  border-radius: 0 20px 20px 0;
+  border-radius: 0 var(--border-radius-small) var(--border-radius-small) 0;
+}
+
+.search-input :deep(.el-input-group__append button) {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
 }
 
 .search-input:hover :deep(.el-input__inner) {
-  border-color: #409EFF;
+  border-color: var(--color-primary-light);
 }
 
 .user-actions {
@@ -295,20 +301,35 @@ const goToSettings = () => {
   gap: 10px;
 }
 
+.auth-buttons :deep(.el-button--primary) {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.auth-buttons :deep(.el-button--primary:hover) {
+  background-color: var(--color-primary-light);
+  border-color: var(--color-primary-light);
+}
+
+.auth-buttons :deep(.el-button) {
+  border-radius: var(--border-radius-small);
+  padding: 8px 20px;
+}
+
 .guest-avatar-dropdown {
   cursor: pointer;
   margin-left: 5px;
 }
 
 .guest-avatar-dropdown :deep(.el-avatar) {
-  background-color: #f0f2f5;
-  color: #909399;
+  background-color: var(--color-primary-bg);
+  color: var(--color-primary);
   transition: all 0.3s;
 }
 
 .guest-avatar-dropdown:hover :deep(.el-avatar) {
-  background-color: #e6f1fc;
-  color: #409EFF;
+  background-color: var(--color-primary-light);
+  color: #fff;
   transform: scale(1.05);
 }
 
@@ -316,19 +337,19 @@ const goToSettings = () => {
   display: flex;
   align-items: center;
   cursor: pointer;
-  padding: 2px 10px 2px 2px;
-  border-radius: 20px;
+  padding: 2px 15px 2px 2px;
+  border-radius: 30px;
   transition: background-color 0.3s;
 }
 
 .user-info:hover {
-  background-color: #f0f2f5;
+  background-color: var(--color-primary-bg);
 }
 
 .username {
   margin-left: 8px;
   font-size: 14px;
-  color: #333;
+  color: #555;
 }
 
 /* 响应式调整 */
