@@ -511,7 +511,7 @@ onMounted(() => {
 
 <style scoped>
 .settings-container {
-  width: 80%;
+  width: 60%;
   min-height: 800px;
   margin: 0 auto;
   padding: 20px;

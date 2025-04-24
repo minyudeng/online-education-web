@@ -10,6 +10,6 @@
 
 <style scoped>
 .user-layout {
-  margin-top: 60px; /* 为顶部Header预留空间 */
+  padding-top: 60px; /* 为顶部Header预留空间 */
 }
 </style> 

@@ -12,6 +12,12 @@ const router = createRouter({
       component: Home
     },
     {
+      path: '/:pathMatch(.*)*',
+      name: 'notFound',
+      component: () => import('../views/NotFound.vue'),
+      meta: { title: '页面不存在' }
+    },
+    {
       path: '/admin',
       name: 'admin',
       component: () => import('../layouts/AdminLayout.vue'),
@@ -79,11 +85,48 @@ const router = createRouter({
           meta: { title: '账户设置' }
         }
       ]
-    },{
-      path: '/:pathMatch(.*)*',
-      name: 'notFound',
-      component: () => import('../views/NotFound.vue'),
-      meta: { title: '页面不存在' }
+    },
+    {
+      path: '/teacher',
+      name: 'teacher',
+      component: () => import('../layouts/TeacherLayout.vue'),
+      meta: {
+        requiresAuth: true,
+        requiredRoles: ['TEACHER'],
+        title: '教师后台'
+      },
+      children: [
+        {
+          path: 'courses',
+          name: 'teacherCourses',
+          component: () => import('../views/teacher/CourseManagement.vue'),
+          meta: { title: '课程管理' }
+        },
+        {
+          path: 'courses/:id/edit',
+          name: 'courseEdit',
+          component: () => import('../views/teacher/CourseEdit.vue'),
+          meta: { title: '编辑课程' }
+        },
+        {
+          path: 'students',
+          name: 'teacherStudents',
+          component: () => import('../views/teacher/StudentManagement.vue'),
+          meta: { title: '学生管理' }
+        },
+        {
+          path: 'assignments',
+          name: 'teacherAssignments',
+          component: () => import('../views/teacher/AssignmentManagement.vue'),
+          meta: { title: '作业管理' }
+        },
+        {
+          path: 'messages',
+          name: 'teacherMessages',
+          component: () => import('../views/teacher/Messages.vue'),
+          meta: { title: '消息中心' }
+        },
+      ]
     }
   ]
 })

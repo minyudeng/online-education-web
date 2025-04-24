@@ -69,6 +69,7 @@ declare module 'vue' {
     Footer: typeof import('./src/components/Footer.vue')['default']
     Header: typeof import('./src/components/Header.vue')['default']
     MenuItem: typeof import('./src/components/MenuItem.vue')['default']
+    NewCourseModal: typeof import('./src/components/teacher/NewCourseModal.vue')['default']
     PermissionExample: typeof import('./src/components/example/PermissionExample.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']

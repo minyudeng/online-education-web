@@ -212,6 +212,11 @@ const goToProfile = () => {
 const goToSettings = () => {
   router.push('/user/settings')
 }
+
+//跳转到教师后台
+const goToTeacher = () => {
+  router.push('/teacher')
+}
 </script>
 
 <style scoped>

@@ -53,12 +53,6 @@
       <el-container>
         <!-- 顶部导航 -->
         <el-header class="header">
-          <div class="breadcrumb">
-            <el-breadcrumb separator="/">
-              <el-breadcrumb-item :to="{ path: '/admin/dashboard' }">首页</el-breadcrumb-item>
-              <el-breadcrumb-item v-if="route.meta.title">{{ route.meta.title }}</el-breadcrumb-item>
-            </el-breadcrumb>
-          </div>
         </el-header>
         <!-- 主内容区 -->
         <el-main class="main">
@@ -156,12 +150,7 @@ document.body.className = 'admin-page'
 }
 
 .header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 20px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-  background-color: #fff;
+
 }
 
 .main {
