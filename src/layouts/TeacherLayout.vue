@@ -21,16 +21,39 @@
             :collapse="isCollapse"
             background-color="#ffffff"
             text-color="#606266"
-            active-text-color="#67c23a"
         >
           <el-menu-item
               v-for="item in menuItems"
               :key="item.key"
-              :index="'/teacher/' + item.key">
-            <el-icon><component :is="item.icon" /></el-icon>
-            <span>{{ item.label }}</span>
+              :index="'/teacher/' + item.key"
+              class="custom-menu-item"
+          >
+            <el-icon class="menu-icon" :class="{'active-icon': isActive('/teacher/' + item.key)}">
+              <component :is="item.icon" />
+            </el-icon>
+            <span class="menu-text">{{ item.label }}</span>
           </el-menu-item>
         </el-menu>
+        
+        <!-- 用户信息区域 -->
+        <div class="user-profile" v-show="!isCollapse">
+          <el-dropdown trigger="click">
+            <div class="user-info">
+              <el-avatar size="small">王</el-avatar>
+              <div class="user-details">
+                <span class="user-name">王老师</span>
+                <span class="user-role">高级讲师</span>
+              </div>
+              <el-icon class="dropdown-icon"><arrow-down /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item>账户设置</el-dropdown-item>
+                <el-dropdown-item divided>退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </el-aside>
       <!-- 内容区 -->
       <el-container>
@@ -48,18 +71,25 @@
 
 <script setup lang="ts">
 import { useRoute } from 'vue-router';
-import {Expand, Fold} from "@element-plus/icons-vue";
+import {
+  Expand, 
+  Fold,
+  ArrowDown
+} from "@element-plus/icons-vue";
 import {computed, ref} from "vue";
 
 import {
   Book as BookIcon,
   Users as UsersIcon,
   Clipboard as ClipboardIcon,
-  MessageCircle as MessageCircleIcon
+  MessageCircle as MessageCircleIcon,
+  Home,
+  Settings
 } from 'lucide-vue-next';
 
 // 菜单项
 const menuItems = ref([
+  { key: "dashboard", label: "仪表盘", icon: Home },
   { key: 'courses', label: '课程管理', icon: BookIcon },
   { key: 'students', label: '学生管理', icon: UsersIcon },
   { key: 'assignments', label: '作业管理', icon: ClipboardIcon },
@@ -76,6 +106,11 @@ const activeMenu = computed(() => {
 // 切换侧边栏折叠状态
 const toggleCollapse = () => {
   isCollapse.value = !isCollapse.value
+}
+
+// 检查路径是否激活
+const isActive = (path: string) => {
+  return route.path.startsWith(path)
 }
 
 </script>
@@ -99,6 +134,8 @@ const toggleCollapse = () => {
   box-shadow: 2px 0 6px rgba(0, 0, 0, 0.05);
   position: relative;
   height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .aside .logo {
@@ -142,11 +179,77 @@ const toggleCollapse = () => {
 .aside .menu {
   border-right: none;
   transition: width 0.3s;
+  flex: 1;
+}
+
+.custom-menu-item {
+  margin-bottom: 4px;
+}
+
+.custom-menu-item:hover,
+.custom-menu-item.is-active {
+  background-color: #f0f9eb !important;
+}
+
+.custom-menu-item.is-active .menu-text {
+  color: #606266 !important;
+}
+
+.custom-menu-item .menu-icon {
+  color: #909399;
+}
+
+.custom-menu-item.is-active .menu-icon,
+.custom-menu-item:hover .menu-icon,
+.active-icon {
+  color: #67c23a !important;
 }
 
 .main {
   background-color: #f8f9fa;
   padding: 20px;
   overflow-y: auto;
+}
+
+/* 用户信息区域样式 */
+.user-profile {
+  margin-top: auto;
+  padding: 16px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: background-color 0.3s;
+}
+
+.user-info:hover {
+  background-color: #f5f7fa;
+}
+
+.user-details {
+  margin-left: 8px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.user-name {
+  font-size: 14px;
+  color: #303133;
+}
+
+.user-role {
+  font-size: 12px;
+  color: #909399;
+}
+
+.dropdown-icon {
+  margin-left: auto;
+  color: #909399;
 }
 </style>

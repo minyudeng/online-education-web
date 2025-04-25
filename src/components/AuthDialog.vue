@@ -156,21 +156,22 @@ const registerFormRef = ref<FormInstance | null>(null)
 const userStore = useUserStore()
 
 // 登录表单数据
-const loginForm : LoginForm = reactive({
+const loginForm = reactive({
   userName: '',
   password: '',
   rememberMe: false
 })
 
 // 注册表单数据
-const registerForm : RegisterForm = reactive({
+const registerForm = reactive({
   userName: '',
   nickName: '',
   password: '',
   confirmPassword: '',
   email: '',
   phone: '',
-  captcha: ''
+  captcha: '',
+  agreement: false
 })
 
 // 登录表单验证规则

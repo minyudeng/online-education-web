@@ -21,32 +21,67 @@
           :collapse="isCollapse"
           background-color="#ffffff"
           text-color="#606266"
-          active-text-color="#67c23a"
         >
-          <el-menu-item index="/admin/dashboard">
-            <el-icon><Grid /></el-icon>
-            <span>数据看板</span>
+          <!-- 没有子菜单的项目 -->
+          <el-menu-item 
+            v-for="item in singleMenuItems" 
+            :key="item.index" 
+            :index="item.index" 
+            class="custom-menu-item"
+          >
+            <el-icon class="menu-icon" :class="{'active-icon': isActive(item.index)}">
+              <component :is="item.icon" />
+            </el-icon>
+            <span class="menu-text">{{ item.title }}</span>
           </el-menu-item>
           
-          <el-sub-menu index="/admin/system">
+          <!-- 有子菜单的项目 -->
+          <el-sub-menu 
+            v-for="item in parentMenuItems" 
+            :key="item.index" 
+            :index="item.index" 
+            class="custom-submenu"
+          >
             <template #title>
-              <el-icon><Setting /></el-icon>
-              <span>系统管理</span>
+              <el-icon class="menu-icon" :class="{'active-icon': isActive(item.index)}">
+                <component :is="item.icon" />
+              </el-icon>
+              <span class="menu-text">{{ item.title }}</span>
             </template>
-            <el-menu-item index="/admin/system/user">
-              <el-icon><User /></el-icon>
-              <span>用户管理</span>
-            </el-menu-item>
-            <el-menu-item index="/admin/system/menu">
-              <el-icon><Menu /></el-icon>
-              <span>菜单管理</span>
-            </el-menu-item>
-            <el-menu-item index="/admin/system/role-menu">
-              <el-icon><Menu /></el-icon>
-              <span>角色菜单管理</span>
+            <!-- 子菜单项 -->
+            <el-menu-item 
+              v-for="child in item.children" 
+              :key="child.index" 
+              :index="child.index" 
+              class="custom-menu-item"
+            >
+              <el-icon class="menu-icon" :class="{'active-icon': isActive(child.index)}">
+                <component :is="child.icon" />
+              </el-icon>
+              <span class="menu-text">{{ child.title }}</span>
             </el-menu-item>
           </el-sub-menu>
         </el-menu>
+        
+        <!-- 用户信息区域 -->
+        <div class="user-profile" v-show="!isCollapse">
+          <el-dropdown trigger="click">
+            <div class="user-info">
+              <el-avatar size="small">管</el-avatar>
+              <div class="user-details">
+                <span class="user-name">管理员</span>
+                <span class="user-role">系统管理员</span>
+              </div>
+              <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item>账户设置</el-dropdown-item>
+                <el-dropdown-item divided>退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </el-aside>
       
       <!-- 内容区 -->
@@ -66,11 +101,52 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { Grid, Setting, User, Menu, Fold, Expand } from '@element-plus/icons-vue'
+import { Grid, Setting, User, Menu, Fold, Expand, ArrowDown } from '@element-plus/icons-vue'
 import '@/assets/admin.css'
 
 const route = useRoute()
 const isCollapse = ref(false)
+
+// 菜单配置
+const menuItems = ref([
+  { 
+    title: '数据看板', 
+    index: '/admin/dashboard', 
+    icon: Grid 
+  },
+  { 
+    title: '系统管理', 
+    index: '/admin/system', 
+    icon: Setting,
+    children: [
+      { 
+        title: '用户管理', 
+        index: '/admin/system/user', 
+        icon: User 
+      },
+      { 
+        title: '菜单管理', 
+        index: '/admin/system/menu', 
+        icon: Menu 
+      },
+      { 
+        title: '角色菜单管理', 
+        index: '/admin/system/role-menu', 
+        icon: Menu 
+      }
+    ]
+  }
+])
+
+// 计算属性：没有子菜单的项目
+const singleMenuItems = computed(() => {
+  return menuItems.value.filter(item => !item.children)
+})
+
+// 计算属性：有子菜单的项目
+const parentMenuItems = computed(() => {
+  return menuItems.value.filter(item => item.children)
+})
 
 // 当前激活的菜单
 const activeMenu = computed(() => {
@@ -80,6 +156,11 @@ const activeMenu = computed(() => {
 // 切换侧边栏折叠状态
 const toggleCollapse = () => {
   isCollapse.value = !isCollapse.value
+}
+
+// 检查路径是否激活
+const isActive = (path: string) => {
+  return route.path.startsWith(path)
 }
 
 // 组件挂载时的操作
@@ -104,6 +185,9 @@ document.body.className = 'admin-page'
   transition: width 0.3s;
   box-shadow: 2px 0 6px rgba(0, 0, 0, 0.05);
   position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .aside .logo {
@@ -147,6 +231,40 @@ document.body.className = 'admin-page'
 .aside .menu {
   border-right: none;
   transition: width 0.3s;
+  flex: 1;
+}
+
+.custom-menu-item {
+  margin-bottom: 4px;
+}
+
+.custom-menu-item:hover,
+.custom-menu-item.is-active {
+  background-color: #f0f9eb !important;
+}
+
+.custom-menu-item.is-active .menu-text,
+.custom-submenu.is-active .menu-text {
+  color: #606266 !important;
+}
+
+.menu-icon {
+  color: #909399;
+}
+
+.active-icon,
+.custom-menu-item.is-active .menu-icon,
+.custom-menu-item:hover .menu-icon,
+.custom-submenu.is-active > .el-sub-menu__title .menu-icon {
+  color: #67c23a !important;
+}
+
+.custom-submenu .el-sub-menu__title:hover {
+  background-color: #f0f9eb !important;
+}
+
+.custom-submenu .el-sub-menu__title:hover .menu-icon {
+  color: #67c23a !important;
 }
 
 .header {
@@ -157,5 +275,47 @@ document.body.className = 'admin-page'
   background-color: #f8f9fa;
   padding: 20px;
   overflow-y: auto;
+}
+
+/* 用户信息区域样式 */
+.user-profile {
+  margin-top: auto;
+  padding: 16px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: background-color 0.3s;
+}
+
+.user-info:hover {
+  background-color: #f5f7fa;
+}
+
+.user-details {
+  margin-left: 8px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.user-name {
+  font-size: 14px;
+  color: #303133;
+}
+
+.user-role {
+  font-size: 12px;
+  color: #909399;
+}
+
+.dropdown-icon {
+  margin-left: auto;
+  color: #909399;
 }
 </style>

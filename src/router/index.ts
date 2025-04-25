@@ -90,6 +90,7 @@ const router = createRouter({
       path: '/teacher',
       name: 'teacher',
       component: () => import('../layouts/TeacherLayout.vue'),
+      redirect: '/teacher/dashboard',
       meta: {
         requiresAuth: true,
         requiredRoles: ['TEACHER'],
@@ -97,33 +98,39 @@ const router = createRouter({
       },
       children: [
         {
+          path: 'dashboard',
+          name: 'dashboard',
+          component: () => import('../views/teacher/Dashboard.vue'),
+          meta: { title: '仪表盘' }
+        },
+        {
           path: 'courses',
           name: 'teacherCourses',
-          component: () => import('../views/teacher/CourseManagement.vue'),
+          component: () => import('../views/teacher/courses/CourseManagement.vue'),
           meta: { title: '课程管理' }
         },
         {
-          path: 'courses/:id/edit',
-          name: 'courseEdit',
-          component: () => import('../views/teacher/CourseEdit.vue'),
-          meta: { title: '编辑课程' }
+          path: 'courses/:id',
+          name: 'courseDetails',
+          component: () => import('../views/teacher/courses/[id]/CourseDetails.vue'),
+          meta: { title: '课程详情' }
         },
         {
           path: 'students',
           name: 'teacherStudents',
-          component: () => import('../views/teacher/StudentManagement.vue'),
+          component: () => import('../views/teacher/students/StudentManagement.vue'),
           meta: { title: '学生管理' }
         },
         {
           path: 'assignments',
           name: 'teacherAssignments',
-          component: () => import('../views/teacher/AssignmentManagement.vue'),
+          component: () => import('../views/teacher/assignments/AssignmentManagement.vue'),
           meta: { title: '作业管理' }
         },
         {
           path: 'messages',
           name: 'teacherMessages',
-          component: () => import('../views/teacher/Messages.vue'),
+          component: () => import('../views/teacher/messages/Messages.vue'),
           meta: { title: '消息中心' }
         },
       ]

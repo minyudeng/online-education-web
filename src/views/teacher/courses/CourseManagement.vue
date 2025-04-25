@@ -1,0 +1,484 @@
+<template>
+  <div class="course-management">
+    <!-- 页面标题和创建按钮 -->
+    <div class="header">
+      <div class="title-container">
+        <h1 class="title">课程管理</h1>
+        <p class="subtitle">创建和管理您的所有课程</p>
+      </div>
+      <el-button type="primary" class="create-button">
+        <plus class="icon" />
+        创建新课程
+      </el-button>
+    </div>
+
+    <!-- 搜索和筛选工具栏 -->
+    <div class="toolbar">
+      <div class="search-container">
+        <search class="search-icon" />
+        <el-input
+          v-model="searchQuery"
+          placeholder="搜索课程..."
+          class="search-input"
+          clearable
+        />
+      </div>
+      <el-select v-model="statusFilter" class="filter-select" placeholder="筛选状态">
+        <template #prefix>
+          <filter-icon class="filter-icon" />
+        </template>
+        <el-option value="all" label="所有状态" />
+        <el-option value="published" label="已发布" />
+        <el-option value="draft" label="草稿" />
+      </el-select>
+    </div>
+
+    <!-- 课程卡片网格 -->
+    <el-row :gutter="20" class="course-grid">
+      <el-col v-for="course in filteredCourses" :key="course.id" :xs="24" :sm="12" :lg="8" class="course-col">
+        <el-card class="course-card" :body-style="{ padding: '0px' }" @click="navigateToCourse(course.id)">
+          <!-- 课程封面图 -->
+          <div class="course-image">
+            <img :src="course.coverImage" :alt="course.title" class="image" />
+          </div>
+          
+          <!-- 课程标题和操作菜单 -->
+          <div class="card-header">
+            <h3 class="course-title">{{ course.title }}</h3>
+            <el-dropdown trigger="click" @command="handleCommand($event, course.id)">
+              <more-horizontal class="more-icon" @click.stop />
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="view" class="dropdown-item">
+                    <eye class="dropdown-icon" />
+                    <span>查看课程</span>
+                  </el-dropdown-item>
+                  <el-dropdown-item command="edit" class="dropdown-item">
+                    <edit class="dropdown-icon" />
+                    <span>编辑课程</span>
+                  </el-dropdown-item>
+                  <el-dropdown-item divided command="delete" class="dropdown-item delete-item">
+                    <trash class="dropdown-icon" />
+                    <span>删除课程</span>
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
+          
+          <!-- 课程描述 -->
+          <div class="course-description">
+            {{ course.description }}
+          </div>
+          
+          <!-- 课程状态和更新时间 -->
+          <div class="status-row">
+            <el-tag :type="course.status === 'published' ? 'success' : 'info'" size="small">
+              {{ course.status === 'published' ? '已发布' : '草稿' }}
+            </el-tag>
+            <div class="update-time">
+              <clock class="time-icon" />
+              <span>{{ course.lastUpdated }}</span>
+            </div>
+          </div>
+          
+          <!-- 课程统计信息 -->
+          <div class="stats-row">
+            <div class="stat-item">
+              <users class="stat-icon" />
+              <span class="stat-value">{{ course.students }}</span>
+              <span class="stat-label">学生</span>
+            </div>
+            <div class="stat-item">
+              <book-open class="stat-icon" />
+              <span class="stat-value">{{ course.chapters }}</span>
+              <span class="stat-label">章节</span>
+            </div>
+            <div class="stat-item">
+              <chevron-down class="stat-icon" />
+              <span class="stat-value">{{ course.sections }}</span>
+              <span class="stat-label">小节</span>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+    </el-row>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { 
+  BookOpen, 
+  ChevronDown, 
+  Clock, 
+  Edit, 
+  Eye, 
+  Filter as FilterIcon, 
+  MoreHorizontal, 
+  Plus, 
+  Search, 
+  Trash, 
+  Users 
+} from 'lucide-vue-next'
+
+const router = useRouter()
+
+// 搜索和筛选状态
+const searchQuery = ref('')
+const statusFilter = ref('all')
+
+// 课程数据
+const coursesData = [
+  {
+    id: 1,
+    title: "Python 数据分析入门",
+    description: "学习使用Python进行数据分析的基础知识和技能",
+    status: "published",
+    students: 450,
+    chapters: 8,
+    sections: 32,
+    lastUpdated: "2023-11-15",
+    coverImage: "/placeholder.svg?height=100&width=180",
+  },
+  {
+    id: 2,
+    title: "Web 前端开发实战",
+    description: "从HTML、CSS到JavaScript，全面掌握前端开发技能",
+    status: "published",
+    students: 380,
+    chapters: 10,
+    sections: 45,
+    lastUpdated: "2023-11-10",
+    coverImage: "/placeholder.svg?height=100&width=180",
+  },
+  {
+    id: 3,
+    title: "机器学习基础",
+    description: "机器学习算法与应用的入门课程",
+    status: "draft",
+    students: 0,
+    chapters: 6,
+    sections: 18,
+    lastUpdated: "2023-11-05",
+    coverImage: "/placeholder.svg?height=100&width=180",
+  },
+  {
+    id: 4,
+    title: "数据库设计与优化",
+    description: "关系型数据库的设计原则与性能优化技巧",
+    status: "published",
+    students: 210,
+    chapters: 7,
+    sections: 28,
+    lastUpdated: "2023-10-20",
+    coverImage: "/placeholder.svg?height=100&width=180",
+  },
+  {
+    id: 5,
+    title: "移动应用开发入门",
+    description: "学习开发iOS和Android应用的基础知识",
+    status: "draft",
+    students: 0,
+    chapters: 5,
+    sections: 15,
+    lastUpdated: "2023-10-15",
+    coverImage: "/placeholder.svg?height=100&width=180",
+  },
+  {
+    id: 6,
+    title: "云计算与DevOps实践",
+    description: "云服务平台使用与DevOps工作流程的实践指南",
+    status: "published",
+    students: 180,
+    chapters: 9,
+    sections: 36,
+    lastUpdated: "2023-10-05",
+    coverImage: "/placeholder.svg?height=100&width=180",
+  },
+]
+
+// 根据搜索和筛选条件过滤课程
+const filteredCourses = computed(() => {
+  return coursesData.filter(course => {
+    const matchesSearch = 
+      searchQuery.value === '' || 
+      course.title.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
+      course.description.toLowerCase().includes(searchQuery.value.toLowerCase())
+    
+    const matchesStatus = statusFilter.value === 'all' || course.status === statusFilter.value
+    
+    return matchesSearch && matchesStatus
+  })
+})
+
+// 导航到课程详情页
+const navigateToCourse = (courseId: number) => {
+  router.push(`/teacher/courses/${courseId}`)
+}
+
+// 处理下拉菜单命令
+const handleCommand = (command: string, courseId: number) => {
+  switch (command) {
+    case 'view':
+      navigateToCourse(courseId)
+      break
+    case 'edit':
+      // 暂时也导航到详情页
+      navigateToCourse(courseId)
+      break
+    case 'delete':
+      // 这里可以添加删除逻辑
+      break
+  }
+}
+</script>
+
+<style scoped>
+.course-management {
+  padding: 24px;
+}
+
+/* 头部样式 */
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+@media (min-width: 768px) {
+  .header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.title {
+  font-size: 28px;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.subtitle {
+  color: #909399;
+  margin: 8px 0 0 0;
+}
+
+.create-button {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .create-button {
+    width: auto;
+  }
+}
+
+.icon {
+  margin-right: 8px;
+  width: 16px;
+  height: 16px;
+}
+
+/* 搜索和筛选工具栏 */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+@media (min-width: 768px) {
+  .toolbar {
+    flex-direction: row;
+  }
+}
+
+.search-container {
+  position: relative;
+  flex: 1;
+}
+
+.search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: #909399;
+  z-index: 1;
+}
+
+.search-input {
+  width: 100%;
+}
+
+.search-input :deep(input) {
+  padding-left: 32px;
+}
+
+.filter-select {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .filter-select {
+    width: 180px;
+  }
+}
+
+.filter-icon {
+  margin-right: 4px;
+  width: 16px;
+  height: 16px;
+  color: #909399;
+}
+
+/* 课程卡片样式 */
+.course-grid {
+  margin-top: 20px;
+}
+
+.course-col {
+  margin-bottom: 20px;
+}
+
+.course-card {
+  height: 100%;
+  overflow: hidden;
+  transition: box-shadow 0.3s;
+  cursor: pointer;
+}
+
+.course-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.course-image {
+  height: 180px;
+  overflow: hidden;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s;
+}
+
+.course-card:hover .image {
+  transform: scale(1.05);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 16px 16px 8px;
+}
+
+.course-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+  width: calc(100% - 30px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #303133;
+}
+
+.more-icon {
+  width: 16px;
+  height: 16px;
+  color: #909399;
+  cursor: pointer;
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+}
+
+.dropdown-icon {
+  margin-right: 8px;
+  width: 16px;
+  height: 16px;
+}
+
+.delete-item {
+  color: #f56c6c;
+}
+
+.course-description {
+  padding: 0 16px 16px;
+  color: #606266;
+  font-size: 14px;
+  height: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 16px 16px;
+}
+
+.update-time {
+  display: flex;
+  align-items: center;
+  color: #909399;
+  font-size: 12px;
+}
+
+.time-icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+}
+
+.stat-icon {
+  width: 16px;
+  height: 16px;
+  color: #909399;
+}
+
+.stat-value {
+  margin-top: 4px;
+  font-weight: 700;
+  font-size: 16px;
+  color: #303133;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 2px;
+}
+</style>
