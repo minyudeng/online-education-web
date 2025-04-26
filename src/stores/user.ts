@@ -1,14 +1,14 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { request } from '@/utils/request'
+import request from '@/utils/request'
 import type { UserInfo, LoginResponse } from '@/types/user'
 import {ElMessage} from "element-plus";
 import { getUserInfo } from '@/api/user/user.ts'
 
 const useUserStore = defineStore('user', () => {
     // 状态
-    const token = ref<string>(localStorage.getItem('token') || '')
-    const userInfo = ref<UserInfo | null>(null)
+    const token = ref(localStorage.getItem('token') || '')
+    const userInfo = ref<any>(JSON.parse(localStorage.getItem('userInfo') || '{}'))
     const roles = ref<string[]>([])
     const permissions = ref<string[]>([])
 
@@ -44,7 +44,7 @@ const useUserStore = defineStore('user', () => {
     // 登出
     const logout = () => {
         token.value = ''
-        userInfo.value = null
+        userInfo.value = {}
         roles.value = []
         permissions.value = []
         localStorage.removeItem('token')
@@ -76,6 +76,16 @@ const useUserStore = defineStore('user', () => {
         localStorage.setItem('permissions', JSON.stringify(permissions.value))
     }
 
+    function setToken(newToken: string) {
+        token.value = newToken
+        localStorage.setItem('token', newToken)
+    }
+    
+    function setUserInfo(info: any) {
+        userInfo.value = info
+        localStorage.setItem('userInfo', JSON.stringify(info))
+    }
+
     return {
         token,
         userInfo,
@@ -85,6 +95,8 @@ const useUserStore = defineStore('user', () => {
         logout,
         register,
         updateUser,
+        setToken,
+        setUserInfo
     }
 })
 

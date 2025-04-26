@@ -11,17 +11,24 @@
         <div class="form-group">
           <label>课程标题</label>
           <input type="text" v-model="newCourse.title" placeholder="输入课程标题" />
+          <div v-if="errors.title" class="error-msg">{{ errors.title }}</div>
         </div>
         <div class="form-group">
           <label>课程简介</label>
           <textarea v-model="newCourse.description" placeholder="输入课程简介" rows="3"></textarea>
+          <div v-if="errors.description" class="error-msg">{{ errors.description }}</div>
+        </div>
+        <div class="form-group">
+          <label>课程价格</label>
+          <input type="number" v-model="newCourse.price" placeholder="输入课程价格" min="0" />
+          <div v-if="errors.price" class="error-msg">{{ errors.price }}</div>
         </div>
         <div class="form-group">
           <label>课程封面</label>
           <div class="cover-upload">
             <div v-if="newCourse.coverUrl" class="cover-preview">
               <img :src="newCourse.coverUrl" alt="课程封面" />
-              <button class="btn btn-icon btn-remove" @click="newCourse.coverUrl = ''">
+              <button class="btn btn-icon btn-remove" @click="removeCover">
                 <x-icon />
               </button>
             </div>
@@ -38,32 +45,51 @@
               @change="handleCoverUpload"
             />
           </div>
+          <div v-if="errors.cover" class="error-msg">{{ errors.cover }}</div>
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-text" @click="$emit('close')">取消</button>
-        <button class="btn btn-primary" @click="createCourse">创建</button>
+        <button class="btn btn-text" @click="$emit('close')" :disabled="isSubmitting">取消</button>
+        <button class="btn btn-primary" @click="createCourse" :disabled="isSubmitting">
+          <span v-if="isSubmitting">创建中...</span>
+          <span v-else>创建</span>
+        </button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, reactive } from 'vue';
 import { X as XIcon, UploadCloud as UploadCloudIcon } from 'lucide-vue-next';
+import { uploadFile } from '@/api/upload';
+import { createCourseApi } from '@/api/teacher/course';
+import { ElMessage } from 'element-plus';
+import type { createCourse } from '@/types/course';
 
 // 定义事件
 const emit = defineEmits(['close', 'course-created']);
 
 // 新课程数据
-const newCourse = ref({
+const newCourse = reactive({
   title: '',
   description: '',
-  coverUrl: ''
+  coverUrl: '',
+  price: 0
+});
+
+// 表单验证错误
+const errors = reactive({
+  title: '',
+  description: '',
+  price: '',
+  cover: ''
 });
 
 // 文件上传相关
 const coverUploadInput = ref<HTMLInputElement | null>(null);
+const coverFile = ref<File | null>(null);
+const isSubmitting = ref(false);
 
 const triggerCoverUpload = () => {
   if (coverUploadInput.value) {
@@ -71,43 +97,113 @@ const triggerCoverUpload = () => {
   }
 };
 
+const removeCover = () => {
+  newCourse.coverUrl = '';
+  coverFile.value = null;
+};
+
 const handleCoverUpload = (event: Event) => {
   const input = event.target as HTMLInputElement;
   if (input.files && input.files[0]) {
     const file = input.files[0];
-    // 实际项目中，这里应该上传文件到服务器
-    // 这里仅做演示，使用本地URL
-    newCourse.value.coverUrl = URL.createObjectURL(file);
+    coverFile.value = file;
+    
+    // 显示图片预览
+    newCourse.coverUrl = URL.createObjectURL(file);
+    
+    // 清除错误
+    errors.cover = '';
   }
 };
 
+// 表单验证
+const validateForm = (): boolean => {
+  // 重置所有错误
+  Object.keys(errors).forEach(key => {
+    errors[key as keyof typeof errors] = '';
+  });
+  
+  let isValid = true;
+  
+  // 验证标题
+  if (!newCourse.title.trim()) {
+    errors.title = '请输入课程标题';
+    isValid = false;
+  } else if (newCourse.title.trim().length > 50) {
+    errors.title = '课程标题不能超过50个字符';
+    isValid = false;
+  }
+  
+  // 验证描述
+  if (!newCourse.description.trim()) {
+    errors.description = '请输入课程简介';
+    isValid = false;
+  }
+  
+  // 验证价格
+  if (newCourse.price < 0) {
+    errors.price = '价格不能为负数';
+    isValid = false;
+  }
+  
+  // 验证封面
+  if (!newCourse.coverUrl && !coverFile.value) {
+    errors.cover = '请上传课程封面';
+    isValid = false;
+  }
+  
+  return isValid;
+};
+
 // 创建课程
-const createCourse = () => {
-  if (!newCourse.value.title) {
-    alert('请输入课程标题');
+const createCourse = async () => {
+  // 表单验证
+  if (!validateForm()) {
     return;
   }
-
-  const courseId = Date.now();
-  const course = {
-    id: courseId,
-    title: newCourse.value.title,
-    description: newCourse.value.description || '暂无描述',
-    coverUrl: newCourse.value.coverUrl || '/placeholder.svg?height=200&width=350',
-    status: 'draft',
-    chaptersCount: 0,
-    studentsCount: 0,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    chapters: [],
-    students: [],
-    assignments: []
-  };
-
-  // 发出创建课程事件
-  // 实际项目中，这里应该调用API创建课程
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  emit('course-created', course as any);
+  
+  isSubmitting.value = true;
+  
+  try {
+    // 1. 如果有新上传的封面，先上传文件
+    let coverUrl = newCourse.coverUrl;
+    
+    if (coverFile.value) {
+      // 使用专门的课程封面上传接口
+      const uploadResult = await uploadFile(coverFile.value, "course_cover");
+      coverUrl = uploadResult.url;
+    }
+    
+    // 2. 创建课程
+    const courseData = {
+      title: newCourse.title,
+      description: newCourse.description,
+      price: newCourse.price,
+      coverUrl,
+      status: 0, // 默认为草稿状态
+    };
+    
+    const courseId = await createCourseApi(courseData);
+    
+    // 3. 成功后通知父组件
+    ElMessage.success('课程创建成功');
+    
+    // 4. 通知父组件
+    emit('course-created', {
+      id: courseId,
+      title: newCourse.title,
+      description: newCourse.description,
+      coverUrl,
+    });
+    
+    // 5. 关闭模态框
+    emit('close');
+  } catch (error) {
+    console.error('创建课程失败:', error);
+    ElMessage.error(typeof error === 'string' ? error : '创建课程失败，请重试');
+  } finally {
+    isSubmitting.value = false;
+  }
 };
 </script>
 
@@ -285,5 +381,11 @@ const createCourse = () => {
 
 .btn-primary:hover {
   background-color: #38b2ac;
+}
+
+.error-msg {
+  color: #f56c6c;
+  font-size: 12px;
+  margin-top: 5px;
 }
 </style>

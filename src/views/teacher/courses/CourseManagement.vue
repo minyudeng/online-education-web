@@ -6,7 +6,7 @@
         <h1 class="title">课程管理</h1>
         <p class="subtitle">创建和管理您的所有课程</p>
       </div>
-      <el-button type="primary" class="create-button">
+      <el-button type="primary" class="create-button" @click="showNewCourseModal">
         <plus class="icon" />
         创建新课程
       </el-button>
@@ -21,9 +21,15 @@
           placeholder="搜索课程..."
           class="search-input"
           clearable
+          @keyup.enter="handleSearch"
         />
       </div>
-      <el-select v-model="statusFilter" class="filter-select" placeholder="筛选状态">
+      <el-select 
+        v-model="statusFilter" 
+        class="filter-select" 
+        placeholder="筛选状态"
+        @change="handleSearch"
+      >
         <template #prefix>
           <filter-icon class="filter-icon" />
         </template>
@@ -31,10 +37,24 @@
         <el-option value="published" label="已发布" />
         <el-option value="draft" label="草稿" />
       </el-select>
+      <el-button type="primary" @click="handleSearch" :disabled="loading">
+        <search class="button-icon" />
+        搜索
+      </el-button>
+    </div>
+
+    <!-- 加载状态 -->
+    <div v-if="loading" class="loading-container">
+      <el-skeleton :rows="3" animated />
+    </div>
+
+    <!-- 空状态 -->
+    <div v-else-if="filteredCourses.length === 0" class="empty-state">
+      <el-empty description="没有找到课程" />
     </div>
 
     <!-- 课程卡片网格 -->
-    <el-row :gutter="20" class="course-grid">
+    <el-row v-else :gutter="20" class="course-grid">
       <el-col v-for="course in filteredCourses" :key="course.id" :xs="24" :sm="12" :lg="8" class="course-col">
         <el-card class="course-card" :body-style="{ padding: '0px' }" @click="navigateToCourse(course.id)">
           <!-- 课程封面图 -->
@@ -103,11 +123,32 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <!-- 分页控件 -->
+    <div class="pagination-container" v-if="coursesData.length > 0">
+      <el-pagination
+        background
+        layout="total, sizes, prev, pager, next, jumper"
+        :total="pagination.total"
+        :page-size="pagination.size"
+        :current-page="pagination.current"
+        :page-sizes="[10, 20, 50, 100]"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+      />
+    </div>
+
+    <!-- 新课程模态框 -->
+    <new-course-modal 
+      v-if="isNewCourseModalVisible" 
+      @close="isNewCourseModalVisible = false"
+      @course-created="handleCourseCreated"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
   BookOpen, 
@@ -122,95 +163,93 @@ import {
   Trash, 
   Users 
 } from 'lucide-vue-next'
+import NewCourseModal from '@/components/teacher/NewCourseModal.vue'
+import { ElMessageBox, ElMessage } from 'element-plus'
+import { getCourseList, deleteCourse as deleteCourseFn } from '@/api/teacher/course'
+import type { CoursePageVO } from '@/types/course'
 
 const router = useRouter()
+
+// 控制新课程模态框显示
+const isNewCourseModalVisible = ref(false)
 
 // 搜索和筛选状态
 const searchQuery = ref('')
 const statusFilter = ref('all')
 
+// 分页数据
+const pagination = ref({
+  current: 1,
+  size: 10,
+  total: 0
+})
+
 // 课程数据
-const coursesData = [
-  {
-    id: 1,
-    title: "Python 数据分析入门",
-    description: "学习使用Python进行数据分析的基础知识和技能",
-    status: "published",
-    students: 450,
-    chapters: 8,
-    sections: 32,
-    lastUpdated: "2023-11-15",
-    coverImage: "/placeholder.svg?height=100&width=180",
-  },
-  {
-    id: 2,
-    title: "Web 前端开发实战",
-    description: "从HTML、CSS到JavaScript，全面掌握前端开发技能",
-    status: "published",
-    students: 380,
-    chapters: 10,
-    sections: 45,
-    lastUpdated: "2023-11-10",
-    coverImage: "/placeholder.svg?height=100&width=180",
-  },
-  {
-    id: 3,
-    title: "机器学习基础",
-    description: "机器学习算法与应用的入门课程",
-    status: "draft",
-    students: 0,
-    chapters: 6,
-    sections: 18,
-    lastUpdated: "2023-11-05",
-    coverImage: "/placeholder.svg?height=100&width=180",
-  },
-  {
-    id: 4,
-    title: "数据库设计与优化",
-    description: "关系型数据库的设计原则与性能优化技巧",
-    status: "published",
-    students: 210,
-    chapters: 7,
-    sections: 28,
-    lastUpdated: "2023-10-20",
-    coverImage: "/placeholder.svg?height=100&width=180",
-  },
-  {
-    id: 5,
-    title: "移动应用开发入门",
-    description: "学习开发iOS和Android应用的基础知识",
-    status: "draft",
-    students: 0,
-    chapters: 5,
-    sections: 15,
-    lastUpdated: "2023-10-15",
-    coverImage: "/placeholder.svg?height=100&width=180",
-  },
-  {
-    id: 6,
-    title: "云计算与DevOps实践",
-    description: "云服务平台使用与DevOps工作流程的实践指南",
-    status: "published",
-    students: 180,
-    chapters: 9,
-    sections: 36,
-    lastUpdated: "2023-10-05",
-    coverImage: "/placeholder.svg?height=100&width=180",
-  },
-]
+const coursesData = ref<CoursePageVO[]>([])
+const loading = ref(false)
+
+// 获取课程列表
+const fetchCourses = async () => {
+  loading.value = true
+  try {
+    const response = await getCourseList({
+      current: pagination.value.current,
+      size: pagination.value.size,
+      keyword: searchQuery.value || undefined,
+      status: statusFilter.value === 'all' ? undefined : 
+              statusFilter.value === 'published' ? 1 : 0
+    })
+    
+    coursesData.value = response.records
+    pagination.value.total = response.total
+  } catch (error) {
+    console.error('获取课程列表失败:', error)
+    ElMessage.error('获取课程列表失败，请重试')
+  } finally {
+    loading.value = false
+  }
+}
+
+// 监听搜索和筛选条件变化
+const handleSearch = () => {
+  pagination.value.current = 1
+  fetchCourses()
+}
+
+// 初始化页面时获取课程列表
+onMounted(() => {
+  fetchCourses()
+})
+
+// 显示新课程模态框
+const showNewCourseModal = () => {
+  isNewCourseModalVisible.value = true
+}
+
+// 处理课程创建成功
+const handleCourseCreated = (newCourse: {
+  id: number;
+  title: string;
+  description: string;
+  coverUrl?: string;
+}) => {
+  // 重新加载课程列表
+  fetchCourses()
+}
 
 // 根据搜索和筛选条件过滤课程
 const filteredCourses = computed(() => {
-  return coursesData.filter(course => {
-    const matchesSearch = 
-      searchQuery.value === '' || 
-      course.title.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      course.description.toLowerCase().includes(searchQuery.value.toLowerCase())
-    
-    const matchesStatus = statusFilter.value === 'all' || course.status === statusFilter.value
-    
-    return matchesSearch && matchesStatus
-  })
+  return coursesData.value.map(course => ({
+    id: course.id,
+    title: course.title,
+    description: course.description,
+    status: course.status === 1 ? 'published' : 'draft',
+    students: course.learningCount || 0,
+    chapters: 0, // TODO: 后端接口需要补充这个数据
+    sections: 0, // TODO: 后端接口需要补充这个数据
+    lastUpdated: new Date(course.createTime).toLocaleDateString(),
+    coverImage: course.coverUrl || "/placeholder.svg?height=100&width=180",
+  }))
 })
 
 // 导航到课程详情页
@@ -225,13 +264,56 @@ const handleCommand = (command: string, courseId: number) => {
       navigateToCourse(courseId)
       break
     case 'edit':
-      // 暂时也导航到详情页
-      navigateToCourse(courseId)
+      router.push(`/teacher/courses/${courseId}/edit`)
       break
     case 'delete':
-      // 这里可以添加删除逻辑
+      confirmDeleteCourse(courseId)
       break
   }
+}
+
+// 确认删除课程
+const confirmDeleteCourse = (courseId: number) => {
+  ElMessageBox.confirm(
+    '确定要删除这个课程吗？此操作不可恢复。',
+    '删除课程',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  )
+    .then(() => {
+      deleteCourse(courseId)
+    })
+    .catch(() => {
+      // 用户取消删除，不做任何操作
+    })
+}
+
+// 删除课程
+const deleteCourse = async (courseId: number) => {
+  try {
+    await deleteCourseFn(courseId)
+    ElMessage.success('课程已成功删除')
+    // 重新加载课程列表
+    fetchCourses()
+  } catch (error) {
+    console.error('删除课程失败:', error)
+    ElMessage.error(typeof error === 'string' ? error : '删除课程失败，请重试')
+  }
+}
+
+// 分页相关方法
+const handleSizeChange = (size: number) => {
+  pagination.value.size = size
+  pagination.value.current = 1
+  fetchCourses()
+}
+
+const handleCurrentChange = (current: number) => {
+  pagination.value.current = current
+  fetchCourses()
 }
 </script>
 
@@ -480,5 +562,27 @@ const handleCommand = (command: string, courseId: number) => {
   font-size: 12px;
   color: #909399;
   margin-top: 2px;
+}
+
+.loading-container {
+  margin-top: 20px;
+}
+
+.empty-state {
+  margin-top: 40px;
+  text-align: center;
+}
+
+.button-icon {
+  margin-right: 5px;
+  width: 14px;
+  height: 14px;
+}
+
+.pagination-container {
+  display: flex;
+  justify-content: center;
+  margin-top: 40px;
+  margin-bottom: 20px;
 }
 </style>
