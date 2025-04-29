@@ -73,6 +73,14 @@
                     <eye class="dropdown-icon" />
                     <span>查看课程</span>
                   </el-dropdown-item>
+                  <el-dropdown-item command="content" class="dropdown-item">
+                    <book-open class="dropdown-icon" />
+                    <span>课程内容</span>
+                  </el-dropdown-item>
+                  <el-dropdown-item command="students" class="dropdown-item">
+                    <users class="dropdown-icon" />
+                    <span>学生管理</span>
+                  </el-dropdown-item>
                   <el-dropdown-item command="edit" class="dropdown-item">
                     <edit class="dropdown-icon" />
                     <span>编辑课程</span>
@@ -96,6 +104,10 @@
             <el-tag :type="course.status === 'published' ? 'success' : 'info'" size="small">
               {{ course.status === 'published' ? '已发布' : '草稿' }}
             </el-tag>
+            <div class="level-tag">
+              <award class="level-icon" />
+              <span>{{ getLevelText(course.level) }}</span>
+            </div>
             <div class="update-time">
               <clock class="time-icon" />
               <span>{{ course.lastUpdated }}</span>
@@ -148,9 +160,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import {ref, computed, onMounted} from 'vue'
 import { useRouter } from 'vue-router'
 import { 
+  Award,
   BookOpen, 
   ChevronDown, 
   Clock, 
@@ -197,13 +210,16 @@ const fetchCourses = async () => {
       size: pagination.value.size,
       keyword: searchQuery.value || undefined,
       status: statusFilter.value === 'all' ? undefined : 
-              statusFilter.value === 'published' ? 1 : 0
+              statusFilter.value === 'published' ? 1 : 0,
+
     })
     
     coursesData.value = response.records
     pagination.value.total = response.total
   } catch (error) {
-    ElMessage.error(error.message)
+    ElMessage.error(typeof error === 'object' && error !== null && 'message' in error 
+      ? error.message as string 
+      : '获取课程列表失败')
   } finally {
     loading.value = false
   }
@@ -214,7 +230,6 @@ const handleSearch = () => {
   pagination.value.current = 1
   fetchCourses()
 }
-
 // 初始化页面时获取课程列表
 onMounted(() => {
   fetchCourses()
@@ -236,6 +251,17 @@ const handleCourseCreated = (newCourse: {
   fetchCourses()
 }
 
+// 获取难度级别文本
+const getLevelText = (level: number | undefined) => {
+  switch (level) {
+    case 1: return '入门';
+    case 2: return '初级';
+    case 3: return '中级';
+    case 4: return '高级';
+    default: return '未知';
+  }
+}
+
 // 根据搜索和筛选条件过滤课程
 const filteredCourses = computed(() => {
   return coursesData.value.map(course => ({
@@ -248,12 +274,13 @@ const filteredCourses = computed(() => {
     sections: 0, // TODO: 后端接口需要补充这个数据
     lastUpdated: new Date(course.createTime).toLocaleDateString(),
     coverImage: course.coverUrl || "/placeholder.svg?height=100&width=180",
+    level: course.level,
   }))
 })
 
 // 导航到课程详情页
 const navigateToCourse = (courseId: number) => {
-  router.push(`/teacher/courses/${courseId}`)
+  router.push(`/teacher/courses/${courseId}?tab=overview`)
 }
 
 // 处理下拉菜单命令
@@ -263,10 +290,16 @@ const handleCommand = (command: string, courseId: number) => {
       navigateToCourse(courseId)
       break
     case 'edit':
-      router.push(`/teacher/courses/${courseId}/edit`)
+      router.push(`/teacher/courses/${courseId}?tab=settings`)
       break
     case 'delete':
       confirmDeleteCourse(courseId)
+      break
+    case 'content':
+      router.push(`/teacher/courses/${courseId}?tab=content`)
+      break
+    case 'students':
+      router.push(`/teacher/courses/${courseId}?tab=students`)
       break
   }
 }
@@ -513,6 +546,20 @@ const handleCurrentChange = (current: number) => {
   justify-content: space-between;
   align-items: center;
   padding: 0 16px 16px;
+}
+
+.level-tag {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+}
+
+.level-icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
 }
 
 .update-time {

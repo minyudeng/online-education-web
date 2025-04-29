@@ -22,8 +22,6 @@ export interface CourseDetails {
     learningCount: number
     duration: number
     level: number
-    createTime: string
-    updateTime: string
 }
 
 export interface CoursePageVO {

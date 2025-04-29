@@ -47,3 +47,8 @@ export const publishCourse = (id: number) => {
 export const offlineCourse = (id: number) => {
   return request.put<boolean>(`/course/${id}/offline`)
 }
+
+// 获取课程数据
+export const getCourseData = (id: number) => {
+  return request.get<number>(`/course/courseData/${id}`)
+}

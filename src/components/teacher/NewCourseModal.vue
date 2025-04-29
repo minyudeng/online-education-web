@@ -24,6 +24,28 @@
           <div v-if="errors.price" class="error-msg">{{ errors.price }}</div>
         </div>
         <div class="form-group">
+          <label>难度级别</label>
+          <div class="level-options">
+            <div class="level-option">
+              <input type="radio" id="level-1" v-model="newCourse.level" :value="1" />
+              <label for="level-1">入门</label>
+            </div>
+            <div class="level-option">
+              <input type="radio" id="level-2" v-model="newCourse.level" :value="2" />
+              <label for="level-2">初级</label>
+            </div>
+            <div class="level-option">
+              <input type="radio" id="level-3" v-model="newCourse.level" :value="3" />
+              <label for="level-3">中级</label>
+            </div>
+            <div class="level-option">
+              <input type="radio" id="level-4" v-model="newCourse.level" :value="4" />
+              <label for="level-4">高级</label>
+            </div>
+          </div>
+          <div v-if="errors.level" class="error-msg">{{ errors.level }}</div>
+        </div>
+        <div class="form-group">
           <label>课程封面</label>
           <div class="cover-upload">
             <div v-if="newCourse.coverUrl" class="cover-preview">
@@ -75,7 +97,8 @@ const newCourse = reactive({
   title: '',
   description: '',
   coverUrl: '',
-  price: 0
+  price: 0,
+  level: 1 // 默认为入门级别
 });
 
 // 表单验证错误
@@ -83,7 +106,8 @@ const errors = reactive({
   title: '',
   description: '',
   price: '',
-  cover: ''
+  cover: '',
+  level: ''
 });
 
 // 文件上传相关
@@ -146,6 +170,12 @@ const validateForm = (): boolean => {
     isValid = false;
   }
   
+  // 验证难度级别
+  if (!newCourse.level || newCourse.level < 1 || newCourse.level > 4) {
+    errors.level = '请选择有效的难度级别';
+    isValid = false;
+  }
+  
   // 验证封面
   if (!newCourse.coverUrl && !coverFile.value) {
     errors.cover = '请上传课程封面';
@@ -180,7 +210,7 @@ const createCourse = async () => {
       description: newCourse.description,
       price: newCourse.price,
       coverUrl,
-      status: 0, // 默认为草稿状态
+      level: newCourse.level,
     };
     
     const courseId = await createCourseApi(courseData);
@@ -194,6 +224,7 @@ const createCourse = async () => {
       title: newCourse.title,
       description: newCourse.description,
       coverUrl,
+      level: newCourse.level,
     });
     
     // 5. 关闭模态框
@@ -272,6 +303,31 @@ const createCourse = async () => {
 .form-group input:focus, .form-group textarea:focus {
   border-color: #4fd1c5;
   box-shadow: 0 0 0 3px rgba(79, 209, 197, 0.2);
+}
+
+/* 难度级别选择样式 */
+.level-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.level-option {
+  display: flex;
+  align-items: center;
+  margin-right: 16px;
+}
+
+.level-option input {
+  margin-right: 6px;
+  width: auto;
+}
+
+.level-option label {
+  margin-bottom: 0;
+  font-weight: normal;
+  cursor: pointer;
 }
 
 .cover-upload {

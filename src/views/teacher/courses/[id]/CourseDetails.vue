@@ -9,15 +9,15 @@
         <div>
           <h1 class="title">{{ courseData.title }}</h1>
           <div class="subtitle-container">
-            <el-tag :type="courseData.status === 'published' ? 'success' : 'info'" size="small">
-              {{ courseData.status === 'published' ? '已发布' : '草稿' }}
+            <el-tag :type="courseData.status === 0 ? 'info' : courseData.status=== 1 ? 'success' : 'warning'" size="small">
+              {{ courseData.status === 0 ? '草稿' : courseData.status=== 1 ? '已发布' : '已下架'}}
             </el-tag>
             <span class="update-time">最后更新: {{ courseData.lastUpdated }}</span>
           </div>
         </div>
       </div>
       <div class="action-buttons">
-        <el-button type="primary" plain>
+        <el-button type="primary" plain @click="activeTab = 'settings'">
           <edit class="icon" />
           编辑课程
         </el-button>
@@ -36,10 +36,6 @@
                 <message-square class="dropdown-icon" />
                 发送公告
               </el-dropdown-item>
-              <el-dropdown-item divided>
-                <settings class="dropdown-icon" />
-                课程设置
-              </el-dropdown-item>
               <el-dropdown-item divided class="danger-item">
                 <trash class="dropdown-icon" />
                 删除课程
@@ -51,7 +47,7 @@
     </div>
 
     <!-- 选项卡 -->
-    <el-tabs v-model="activeTab" class="main-tabs">
+    <el-tabs v-model="activeTab" class="main-tabs" @tab-change="activeTab = $event">
       <el-tab-pane name="overview">
         <template #label>
           <div class="tab-label">
@@ -59,6 +55,7 @@
             <span class="tab-text">概览</span>
           </div>
         </template>
+        <!-- 概览卡片 -->
         <div class="tab-content">
           <el-row :gutter="20">
             <el-col :xs="24" :md="12">
@@ -89,7 +86,7 @@
                     </div>
                     <div class="stat-item">
                       <h4 class="stat-label">学生数</h4>
-                      <p class="stat-value">{{ courseData.students.length }}</p>
+                      <p class="stat-value">{{ courseData.studentCount}}</p>
                     </div>
                     <div class="stat-item">
                       <h4 class="stat-label">总时长</h4>
@@ -141,6 +138,7 @@
           </el-row>
         </div>
       </el-tab-pane>
+      <!-- 内容卡片 -->
       <el-tab-pane name="content">
         <template #label>
           <div class="tab-label">
@@ -273,6 +271,7 @@
           </el-card>
         </div>
       </el-tab-pane>
+      <!-- 学生卡片 -->
       <el-tab-pane name="students">
         <template #label>
           <div class="tab-label">
@@ -361,6 +360,7 @@
           </el-card>
         </div>
       </el-tab-pane>
+      <!-- 课程卡片 -->
       <el-tab-pane name="settings">
         <template #label>
           <div class="tab-label">
@@ -398,10 +398,6 @@
                       <el-button class="cover-action-btn">
                         <image-icon class="icon" />
                         更换封面图片
-                      </el-button>
-                      <el-button class="cover-action-btn" type="danger" plain>
-                        <trash class="icon" />
-                        删除封面图片
                       </el-button>
                     </div>
                   </div>
@@ -564,8 +560,9 @@
   </div>
 </template>
 
-<script setup lang="ts">
-import { ref } from 'vue'
+<script setup>
+// 使用非TypeScript导入
+import { ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   ArrowLeft,
@@ -585,13 +582,25 @@ import {
   Users,
   Video
 } from 'lucide-vue-next'
+import {getCourseData} from "@/api/teacher/course.js";
 
+// 组件挂载和生命周期
 const router = useRouter()
 const route = useRoute()
 const courseId = route.params.id
 
 // 当前激活的选项卡
-const activeTab = ref('overview')
+const activeTab = ref(route.query.tab || 'overview')
+
+// 监听标签页变化，更新URL
+watch(activeTab, (newTab) => {
+  router.replace({ 
+    query: { 
+      ...route.query,
+      tab: newTab 
+    }
+  })
+})
 
 // 章节对话框
 const chapterDialogVisible = ref(false)
@@ -600,7 +609,7 @@ const newChapterDescription = ref('')
 
 // 小节对话框
 const sectionDialogVisible = ref(false)
-const selectedChapter = ref<number | null>(null)
+const selectedChapter = ref(null)
 const newSectionTitle = ref('')
 const newSectionDescription = ref('')
 const newSectionDuration = ref('')
@@ -608,20 +617,37 @@ const newSectionAccess = ref('paid')
 
 // 课程设置表单
 const form = ref({
-  title: 'Python 数据分析入门',
-  description: '学习使用Python进行数据分析的基础知识和技能，包括数据清洗、可视化和统计分析。适合初学者和希望提升数据分析能力的学习者。',
+  title: '',
+  description: '',
   isPublished: true,
   allowEnrollment: true,
   enableDiscussion: true,
   enableCertificate: true
 })
 
+// 获取课程数据
+const fetchCourseData = async () => {
+  try {
+    const id = typeof courseId === 'string' ? parseInt(courseId) : -1;
+    const data = await getCourseData(id);
+    courseData.value = data;
+    // 表单更新
+    form.value.title = courseData.value.title;
+    form.value.description = courseData.value.description;
+    // 使用本地模拟数据
+    console.log(`获取课程ID: ${id}`);
+    // 不做任何改变，继续使用本地模拟数据
+  } catch (error) {
+    console.error("获取课程数据失败:", error);
+  }
+}
+
 // 课程数据
-const courseData = {
-  id: 1,
+const courseData = ref({
+  id: courseId,
   title: "Python 数据分析入门",
   description: "学习使用Python进行数据分析的基础知识和技能，包括数据清洗、可视化和统计分析。适合初学者和希望提升数据分析能力的学习者。",
-  status: "published",
+  status: 0,
   studentCount: 450,
   lastUpdated: "2023-11-15",
   coverImage: "/placeholder.svg?height=400&width=600",
@@ -662,7 +688,7 @@ const courseData = {
     { id: 4, name: "刘强", email: "liuqiang@example.com", progress: 40, joinDate: "2023-10-05" },
     { id: 5, name: "赵敏", email: "zhaomin@example.com", progress: 85, joinDate: "2023-09-18" },
   ],
-}
+})
 
 // 最近活动
 const recentActivities = [
@@ -677,7 +703,7 @@ const recentActivities = [
 const calculateTotalDuration = () => {
   let totalSeconds = 0
   
-  courseData.chapters.forEach(chapter => {
+  courseData.value.chapters.forEach(chapter => {
     chapter.sections.forEach(section => {
       const [min, sec] = section.duration.split(":").map(Number)
       totalSeconds += min * 60 + sec
@@ -688,7 +714,7 @@ const calculateTotalDuration = () => {
 }
 
 // 获取活动类型对应的图标样式类
-const getActivityIconClass = (type: string) => {
+const getActivityIconClass = (type) => {
   switch (type) {
     case 'join':
       return 'join-activity'
@@ -702,7 +728,7 @@ const getActivityIconClass = (type: string) => {
 }
 
 // 打开添加小节对话框
-const openAddSectionDialog = (chapterId: number) => {
+const openAddSectionDialog = (chapterId) => {
   selectedChapter.value = chapterId
   sectionDialogVisible.value = true
   // 重置表单
@@ -721,7 +747,7 @@ const closeSectionDialog = () => {
 // 获取当前选中章节的标题
 const getSelectedChapterTitle = () => {
   if (!selectedChapter.value) return ''
-  const chapter = courseData.chapters.find(ch => ch.id === selectedChapter.value)
+  const chapter = courseData.value.chapters.find(ch => ch.id === selectedChapter.value)
   return chapter ? chapter.title : ''
 }
 
@@ -744,6 +770,9 @@ const addSection = () => {
   // 这里应该有添加小节的逻辑
   sectionDialogVisible.value = false
 }
+
+// 组件挂载时获取数据
+fetchCourseData()
 </script>
 
 <style scoped>
