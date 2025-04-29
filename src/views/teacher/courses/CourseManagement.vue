@@ -203,8 +203,7 @@ const fetchCourses = async () => {
     coursesData.value = response.records
     pagination.value.total = response.total
   } catch (error) {
-    console.error('获取课程列表失败:', error)
-    ElMessage.error('获取课程列表失败，请重试')
+    ElMessage.error(error.message)
   } finally {
     loading.value = false
   }

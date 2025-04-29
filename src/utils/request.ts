@@ -60,7 +60,7 @@ service.interceptors.response.use(
                 // 清除用户信息
                 userStore.logout()
                 // 重定向到登录页
-                window.location.href = '/login'
+                window.location.href = '/'
             }
 
             return Promise.reject(new Error(res.message || '请求出错'))
@@ -71,8 +71,21 @@ service.interceptors.response.use(
     (error) => {
         ElLoading.service().close()
         
-        // 处理错误
-        ElMessage.error('网络错误，请稍后重试')
+        // 处理网络错误或后端返回的HTTP错误
+        if (error.response) {
+            const status = error.response.status
+            if (status === 401) {
+                ElMessage.error('登录已过期，请重新登录')
+                const userStore = useUserStore()
+                userStore.logout()
+                window.location.href = '/'
+            } else {
+                ElMessage.error(error.response.data?.message || '请求失败')
+            }
+        } else {
+            ElMessage.error('网络错误，请检查您的网络连接')
+        }
+        
         return Promise.reject(error)
     }
 )
