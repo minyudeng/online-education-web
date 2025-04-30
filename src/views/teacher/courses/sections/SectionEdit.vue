@@ -264,7 +264,7 @@
               <template v-else>
                 <div class="upload-container">
                   <div class="upload-icon-container">
-                    <file-text class="upload-icon" />
+                    <file-text class="upload-icon" style="color: #409EFF;" />
                   </div>
                   <h3 class="upload-title">没有附件</h3>
                   <p class="upload-desc">上传PDF、Word、Excel或其他文件作为教学资料</p>
@@ -377,7 +377,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, h } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   ArrowLeft,
@@ -397,17 +397,14 @@ import {
   Save,
   Trash,
   Upload,
-  Video as VideoIcon
+  Video as VideoIcon,
+  FileCog,
+  Table,
+  FileCode,
+  Package,
+  Play
 } from 'lucide-vue-next'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { 
-  getSectionDetail, 
-  updateSection, 
-  deleteSection, 
-  uploadSectionVideo, 
-  uploadSectionAttachment, 
-  deleteSectionAttachment 
-} from '@/api/teacher/course'
+import { ElMessage } from 'element-plus'
 
 // 页面路由参数
 const router = useRouter()
@@ -466,7 +463,7 @@ onMounted(async () => {
 // 获取小节详情
 const fetchSectionDetail = async () => {
   try {
-    // 实际项目中应该从API获取数据
+    // TODO 实际项目中应该从API获取数据
     // const data = await getSectionDetail(sectionId)
     // sectionData.value = data
     
@@ -639,48 +636,30 @@ const getFileIcon = (fileName) => {
   
   switch (extension) {
     case 'pdf':
-      return FileText
+      return h(FileText, { color: '#E74C3C', size: 28 })
     case 'doc':
     case 'docx':
-      return FileText
+      return h(FileText, { color: '#3498DB', size: 28 })
     case 'ppt':
     case 'pptx':
-      return FileText
+      return h(FileCog, { color: '#E67E22', size: 28 })
     case 'xls':
     case 'xlsx':
-      return FileText
+      return h(Table, { color: '#27AE60', size: 28 })
     case 'zip':
-      return File
+    case 'rar':
+      return h(Package, { color: '#9B59B6', size: 28 })
     case 'jpg':
     case 'jpeg':
     case 'png':
-      return ImageIcon
+      return h(ImageIcon, { color: '#1ABC9C', size: 28 })
     case 'mp4':
     case 'mov':
     case 'avi':
-      return VideoIcon
+      return h(VideoIcon, { color: '#F39C12', size: 28 })
     default:
-      return File
+      return h(FileCode, { color: '#95A5A6', size: 28 })
   }
-}
-
-// Play 图标组件
-const play = {
-  template: `
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <polygon points="5 3 19 12 5 21 5 3" fill="currentColor" />
-    </svg>
-  `
 }
 </script>
 
@@ -885,7 +864,6 @@ const play = {
 .upload-icon {
   width: 24px;
   height: 24px;
-  color: #909399;
 }
 
 .upload-title {
@@ -954,6 +932,9 @@ const play = {
   display: flex;
   align-items: center;
   justify-content: center;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+  margin-right: 8px;
 }
 
 .file-details {

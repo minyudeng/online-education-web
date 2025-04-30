@@ -58,14 +58,19 @@ export const createChapter = (chapter: CourseChapter) => {
   return request.post<CourseChapter>(`/course/chapter`, chapter)
 }
 
-// 创建小节
-export const createSection = (section: CourseSection) => {
-  return request.post<CourseSection>(`/course/section`, section)
+// 更新章节
+export const updateChapter = (chapter: CourseChapter) => {
+  return request.put<boolean>(`/course/chapter/${chapter.id}`, chapter)
 }
 
 // 删除小节
 export const removeChapter = (id: number) => {
   return request.delete<number>(`/course/chapter/${id}`)
+}
+
+// 创建小节
+export const createSection = (section: CourseSection) => {
+  return request.post<CourseSection>(`/course/section`, section)
 }
 
 // 获取小节详情

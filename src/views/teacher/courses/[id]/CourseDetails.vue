@@ -161,14 +161,14 @@
           <el-card class="content-card">
             <div class="content-header">
               <h3>课程章节</h3>
-              <el-button type="primary" @click="chapterDialogVisible = true">
+              <el-button type="primary" @click="openAddChapterDialog">
                 <el-icon><Plus /></el-icon> 添加章节
               </el-button>
             </div>
 
             <div v-if="courseData.chapters.length === 0" class="no-content">
               <el-empty description="尚未添加任何章节" />
-              <el-button type="primary" @click="chapterDialogVisible = true">添加第一章节</el-button>
+              <el-button type="primary" @click="openAddChapterDialog">添加第一章节</el-button>
             </div>
 
             <el-collapse v-else accordion class="chapters-list">
@@ -221,7 +221,7 @@
                           </el-button>
                           <template #dropdown>
                             <el-dropdown-menu>
-                              <el-dropdown-item @click="editSection(section, chapter.id)">
+                              <el-dropdown-item @click="editSection(section.id)">
                                 <edit class="mr-2 h-4 w-4" />
                                 <span>编辑详情</span>
                               </el-dropdown-item>
@@ -505,7 +505,7 @@
     <!-- 添加章节对话框 -->
     <el-dialog
       v-model="chapterDialogVisible"
-      title="添加新章节"
+      :title="isEditingChapter ? '编辑章节' : '添加新章节'"
       width="500px"
     >
       <div class="dialog-content">
@@ -526,12 +526,12 @@
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="chapterDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="addChapter">创建章节</el-button>
+          <el-button type="primary" @click="saveChapter">{{ isEditingChapter ? '保存' : '创建章节' }}</el-button>
         </span>
       </template>
     </el-dialog>
     
-    <!-- 添加/编辑小节对话框 -->
+    <!-- 添加小节对话框 -->
     <el-dialog
       v-model="sectionDialogVisible"
       title="添加新小节"
@@ -597,7 +597,9 @@ import {
   createSection,
   getCourseData,
   publishCourse,
-  removeChapter, removeSection,
+  removeChapter, 
+  removeSection,
+  updateChapter,
   updateCourse
 } from "@/api/teacher/course.js";
 import { ElMessageBox, ElMessage } from 'element-plus'
@@ -622,6 +624,7 @@ watch(activeTab, (newTab) => {
 
 // 章节对话框
 const chapterDialogVisible = ref(false)
+const isEditingChapter = ref(false)
 const newChapter = ref({
   courseId: courseId,
   title: '',
@@ -790,34 +793,135 @@ const getSelectedChapterTitle = () => {
   return chapter ? chapter.title : ''
 }
 
-// 添加章节
-const addChapter = async () => {
-  try {
-    await createChapter(newChapter.value)
-    ElMessage.success("创建成功")
-  } catch (error) {
-    ElMessage.error(error)
-    console.log(error)
-  } finally {
-    chapterDialogVisible.value = false
-    // 重新获取数据
-    await fetchCourseData()
-  }
-}
-
 // 添加小节
 const addSection = async () => {
   try {
     await createSection(section.value)
     ElMessage.success("创建成功")
-  }catch (error) {
+  } catch (error) {
     ElMessage.error(error)
     console.log(error)
-  }finally {
+  } finally {
     sectionDialogVisible.value = false
     // 重新获取数据
     await fetchCourseData()
   }
+}
+
+// 打开添加章节对话框
+const openAddChapterDialog = () => {
+  // 重置表单数据
+  newChapter.value = {
+    courseId: courseId,
+    title: '',
+    description: '',
+  }
+  // 设置为添加模式
+  isEditingChapter.value = false
+  // 打开对话框
+  chapterDialogVisible.value = true
+}
+
+// 编辑章节
+const editChapter = (chapter) => {
+  // 填充表单数据
+  newChapter.value.title = chapter.title
+  newChapter.value.description = chapter.description || ''
+  newChapter.value.id = chapter.id
+  
+  // 设置为编辑模式
+  isEditingChapter.value = true
+  
+  // 打开对话框
+  chapterDialogVisible.value = true
+}
+
+// 保存章节（创建或更新）
+const saveChapter = async () => {
+  try {
+    if (isEditingChapter.value) {
+      // 更新现有章节
+      await updateChapter(newChapter.value)
+      ElMessage.success("章节已更新")
+    } else {
+      // 创建新章节
+      await createChapter(newChapter.value)
+      ElMessage.success("创建成功")
+    }
+  } catch (error) {
+    ElMessage.error(error)
+    console.log(error)
+  } finally {
+    // 重置状态
+    chapterDialogVisible.value = false
+    isEditingChapter.value = false
+    // 清空表单数据
+    newChapter.value = {
+      courseId: courseId,
+      title: '',
+      description: '',
+    }
+    // 重新获取数据
+    await fetchCourseData()
+  }
+}
+
+// 删除章节
+const deleteChapter = (chapterId) => {
+  ElMessageBox.confirm(
+    '确定要删除此章节吗？章节中的所有小节也将被删除，此操作无法撤销。',
+    '删除章节',
+    {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(async () => {
+    try {
+      await removeChapter(chapterId);
+      ElMessage.success('章节已删除');
+    } catch (error) {
+      console.error('删除章节失败:', error);
+      ElMessage.error('删除章节失败，请重试');
+    }finally {
+      // 重新获取数据
+      await fetchCourseData()
+    }
+  }).catch(() => {
+    // 用户取消操作
+  });
+}
+
+// 编辑小节
+const editSection = (sectionId) => {
+  // 导航到小节编辑页面
+  router.push(`/teacher/courses/${courseId}/sections/${sectionId}`)
+}
+
+// 删除小节
+const deleteSection = (sectionId) => {
+  ElMessageBox.confirm(
+    '确定要删除此小节吗？此操作无法撤销。',
+    '删除小节',
+    {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(async () => {
+    try {
+      await removeSection(sectionId);
+      
+      ElMessage.success('小节已删除');
+    } catch (error) {
+      console.error('删除小节失败:', error);
+      ElMessage.error('删除小节失败，请重试');
+    }finally {
+      await fetchCourseData()
+    }
+  }).catch(() => {
+    // 用户取消操作
+  });
 }
 
 // 申请发布课程
@@ -893,75 +997,6 @@ const saveChanges = async () => {
     console.error('更新课程失败:', error);
     ElMessage.error('更新课程失败，请重试');
   }
-}
-
-// 编辑章节
-const editChapter = (chapter) => {
-  // 填充表单数据
-  newChapter.value.title = chapter.title
-  newChapter.value.description = chapter.description || ''
-  newChapter.value.id = chapter.id
-  
-  // 打开对话框
-  chapterDialogVisible.value = true
-}
-
-// 删除章节
-const deleteChapter = (chapterId) => {
-  ElMessageBox.confirm(
-    '确定要删除此章节吗？章节中的所有小节也将被删除，此操作无法撤销。',
-    '删除章节',
-    {
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-      type: 'warning'
-    }
-  ).then(async () => {
-    try {
-      await removeChapter(chapterId);
-      ElMessage.success('章节已删除');
-    } catch (error) {
-      console.error('删除章节失败:', error);
-      ElMessage.error('删除章节失败，请重试');
-    }finally {
-      // 重新获取数据
-      await fetchCourseData()
-    }
-  }).catch(() => {
-    // 用户取消操作
-  });
-}
-
-// 编辑小节
-const editSection = (sectionData, chapterId) => {
-  // 导航到小节编辑页面
-  router.push(`/teacher/courses/${courseId}/sections/${sectionData.id}`)
-}
-
-// 删除小节
-const deleteSection = (sectionId) => {
-  ElMessageBox.confirm(
-    '确定要删除此小节吗？此操作无法撤销。',
-    '删除小节',
-    {
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-      type: 'warning'
-    }
-  ).then(async () => {
-    try {
-      await removeSection(sectionId);
-      
-      ElMessage.success('小节已删除');
-    } catch (error) {
-      console.error('删除小节失败:', error);
-      ElMessage.error('删除小节失败，请重试');
-    }finally {
-      await fetchCourseData()
-    }
-  }).catch(() => {
-    // 用户取消操作
-  });
 }
 
 // 组件挂载时获取数据
