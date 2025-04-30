@@ -116,6 +116,12 @@ const router = createRouter({
           meta: { title: '课程详情' }
         },
         {
+          path: 'courses/:courseId/sections/:sectionId',
+          name: 'sectionEdit',
+          component: () => import('../views/teacher/courses/sections/SectionEdit.vue'),
+          meta: { title: '编辑小节' }
+        },
+        {
           path: 'students',
           name: 'teacherStudents',
           component: () => import('../views/teacher/students/StudentManagement.vue'),

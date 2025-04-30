@@ -35,7 +35,7 @@ export interface CoursePageVO {
     learningCount: number
     createTime: string
 }
-
+// 课程章节
 export interface CourseChapter{
     id?: number
     courseId: number
@@ -43,4 +43,37 @@ export interface CourseChapter{
     description?: string
     sort?: number
     sections?:[]
+}
+// 课程小节
+export interface CourseSection {
+    id?: number
+    courseId: number
+    chapterId: number
+    title: string
+    description?: string
+    duration?: number
+    isFree?: number
+    resourceType?: number
+    sort?: number
+}
+
+// 课程小节详情
+export interface CourseSectionDetails extends CourseSection {
+    courseName: string
+    chapterTitle: string
+    videoUrl?: string
+    videoThumbnail?: string
+    attachments?: SectionAttachment[]
+    transcript?: string
+    lastUpdated?: string
+}
+
+// 小节附件
+export interface SectionAttachment {
+    id?: number
+    sectionId?: number
+    name: string
+    fileType: string
+    size: string
+    url: string
 }

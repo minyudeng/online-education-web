@@ -159,116 +159,75 @@
         </template>
         <div class="tab-content">
           <el-card class="content-card">
-            <template #header>
-              <div class="card-header content-header">
-                <div>
-                  <h3 class="card-title">课程内容</h3>
-                  <p class="card-desc">管理课程的章节和小节</p>
-                </div>
-                <el-button type="primary" @click="openAddChapterDialog">
-                  <plus class="icon" />
-                  添加章节
-                </el-button>
-              </div>
-            </template>
-            <div class="card-content">
-              <el-collapse accordion class="chapters-list">
-                <el-collapse-item 
-                  v-for="(chapter, index) in courseData.chapters" 
-                  :key="chapter.id" 
-                  :name="chapter.id"
-                >
-                  <template #title>
-                    <div class="chapter-title-container">
-                      <grip-vertical class="drag-handle" />
-                      <div class="chapter-title">
-                        <span class="chapter-name">第 {{ index + 1 }} 章：{{ chapter.title }}</span>
-                        <el-tag type="info" size="small" class="section-count">
-                          {{ chapter.sections.length }} 小节
-                        </el-tag>
-                      </div>
+            <div class="content-header">
+              <h3>课程章节</h3>
+              <el-button type="primary" @click="chapterDialogVisible = true">
+                <el-icon><Plus /></el-icon> 添加章节
+              </el-button>
+            </div>
+
+            <div v-if="courseData.chapters.length === 0" class="no-content">
+              <el-empty description="尚未添加任何章节" />
+              <el-button type="primary" @click="chapterDialogVisible = true">添加第一章节</el-button>
+            </div>
+
+            <el-collapse v-else accordion class="chapters-list">
+              <el-collapse-item v-for="(chapter, index) in courseData.chapters" :key="chapter.id" :name="chapter.id">
+                <template #title>
+                  <div class="chapter-title-container">
+                    <div class="drag-handle">
+                      <grip-vertical class="drag-icon" />
                     </div>
-                  </template>
-                  
-                  <template #extra>
+                    <div class="chapter-title">
+                      <span class="chapter-name">{{ index + 1 }}. {{ chapter.title }}</span>
+                      <span class="section-count">{{ chapter.sections.length }} 小节</span>
+                    </div>
                     <div class="chapter-actions" @click.stop>
-                      <el-button 
-                        type="primary" 
-                        text 
-                        circle 
-                        @click.stop="openAddSectionDialog(chapter.id)"
-                      >
-                        <plus />
+                      <el-button size="small" text @click.stop="openAddSectionDialog(chapter.id)">
+                        <plus class="action-icon" /> 添加小节
                       </el-button>
-                      <el-dropdown trigger="click" @click.stop>
-                        <el-button text circle>
-                          <more-horizontal />
-                        </el-button>
-                        <template #dropdown>
-                          <el-dropdown-menu>
-                            <el-dropdown-item>
-                              <edit class="dropdown-icon" />
-                              编辑章节
-                            </el-dropdown-item>
-                            <el-dropdown-item divided class="danger-item">
-                              <trash class="dropdown-icon" />
-                              删除章节
-                            </el-dropdown-item>
-                          </el-dropdown-menu>
-                        </template>
-                      </el-dropdown>
+                      <el-button size="small" text @click.stop="editChapter(chapter)">
+                        <edit class="action-icon" /> 编辑
+                      </el-button>
+                      <el-button size="small" text type="danger" @click.stop="deleteChapter(chapter.id)">
+                        <trash class="action-icon" /> 删除
+                      </el-button>
                     </div>
-                  </template>
-                  
-                  <div class="sections-list">
-                    <div 
-                      v-for="(section, sectionIndex) in chapter.sections" 
-                      :key="section.id"
-                      class="section-item"
-                    >
-                      <div class="section-info">
-                        <grip-vertical class="drag-handle" />
-                        <div class="section-details">
-                          <div class="section-title">
+                  </div>
+                </template>
+
+                <div class="sections-list">
+                  <el-empty v-if="chapter.sections.length === 0" description="暂无小节内容" :image-size="60" />
+                  <div v-else class="space-y-2 py-2">
+                    <div v-for="(section, sectionIndex) in chapter.sections" :key="section.id" class="flex items-center justify-between rounded-md border p-2">
+                      <div class="flex items-center gap-2">
+                        <grip-vertical class="h-4 w-4 text-muted-foreground" />
+                        <div class="flex flex-col">
+                          <span class="font-medium">
                             {{ index + 1 }}.{{ sectionIndex + 1 }} {{ section.title }}
-                          </div>
-                          <div class="section-meta">
-                            <el-tag 
-                              :type="section.isFree ? 'success' : 'info'" 
-                              size="small" 
-                              class="access-tag"
-                            >
-                              {{ section.isFree ? '免费' : '付费' }}
+                          </span>
+                          <div class="flex items-center gap-2 text-xs text-muted-foreground">
+                            <el-tag size="small" :type="section.isFree ? 'success' : 'info'" class="text-10">
+                              {{ section.isFree ? "免费" : "付费" }}
                             </el-tag>
-                            <span class="duration">{{ section.duration }}</span>
-                            <span v-if="section.hasVideo" class="has-video">
-                              <video class="video-icon" />
-                              视频
-                            </span>
+                            <span>{{ section.duration }}</span>
                           </div>
                         </div>
                       </div>
-                      <div class="section-actions">
-                        <el-button text circle>
-                          <edit />
-                        </el-button>
+                      <div class="flex items-center">
                         <el-dropdown trigger="click">
-                          <el-button text circle>
-                            <more-horizontal />
+                          <el-button link size="small">
+                            <more-horizontal class="h-4 w-4" />
                           </el-button>
                           <template #dropdown>
                             <el-dropdown-menu>
-                              <el-dropdown-item>
-                                <edit class="dropdown-icon" />
-                                编辑小节
+                              <el-dropdown-item @click="editSection(section, chapter.id)">
+                                <edit class="mr-2 h-4 w-4" />
+                                <span>编辑详情</span>
                               </el-dropdown-item>
-                              <el-dropdown-item>
-                                <upload class="dropdown-icon" />
-                                上传视频
-                              </el-dropdown-item>
-                              <el-dropdown-item divided class="danger-item">
-                                <trash class="dropdown-icon" />
-                                删除小节
+                              <el-dropdown-item divided class="text-red-500" @click="deleteSection(section.id)">
+                                <trash class="mr-2 h-4 w-4" />
+                                <span>删除小节</span>
                               </el-dropdown-item>
                             </el-dropdown-menu>
                           </template>
@@ -276,9 +235,9 @@
                       </div>
                     </div>
                   </div>
-                </el-collapse-item>
-              </el-collapse>
-            </div>
+                </div>
+              </el-collapse-item>
+            </el-collapse>
           </el-card>
         </div>
       </el-tab-pane>
@@ -420,10 +379,10 @@
                     v-model="form.level" 
                     :disabled="courseData.status === 1 || courseData.status === 3"
                   >
-                    <el-radio :label="1">入门</el-radio>
-                    <el-radio :label="2">初级</el-radio>
-                    <el-radio :label="3">中级</el-radio>
-                    <el-radio :label="4">高级</el-radio>
+                    <el-radio :value="1">入门</el-radio>
+                    <el-radio :value="2">初级</el-radio>
+                    <el-radio :value="3">中级</el-radio>
+                    <el-radio :value="4">高级</el-radio>
                   </el-radio-group>
                 </el-form-item>
                 <el-form-item label="课程封面">
@@ -450,7 +409,7 @@
                         courseData.status === 1 ? 'warning' : 
                         courseData.status === 2 ? 'success' : 'danger'
                       "
-                      size="medium" 
+                      size="default" 
                       class="current-status"
                     >
                       当前状态：{{ 
@@ -529,30 +488,6 @@
             </template>
             <div class="card-content">
               <el-form label-position="top">
-                <el-form-item label="访问控制">
-                  <div class="toggle-container">
-                    <el-switch v-model="form.allowEnrollment" />
-                    <span class="toggle-label">允许新学生加入</span>
-                  </div>
-                  <p class="toggle-desc">启用后，新学生可以加入课程。禁用后，只有已加入的学生可以访问课程。</p>
-                </el-form-item>
-                
-                <el-form-item label="讨论区">
-                  <div class="toggle-container">
-                    <el-switch v-model="form.enableDiscussion" />
-                    <span class="toggle-label">启用课程讨论区</span>
-                  </div>
-                  <p class="toggle-desc">启用后，学生可以在课程中发表问题和讨论。</p>
-                </el-form-item>
-                
-                <el-form-item label="课程证书">
-                  <div class="toggle-container">
-                    <el-switch v-model="form.enableCertificate" />
-                    <span class="toggle-label">启用课程完成证书</span>
-                  </div>
-                  <p class="toggle-desc">启用后，学生完成课程后可以获得证书。</p>
-                </el-form-item>
-                
                 <el-form-item label="删除课程">
                   <p class="delete-desc">删除课程将永久移除所有课程内容、学生数据和相关资源。此操作无法撤销。</p>
                   <el-button type="danger">
@@ -596,7 +531,7 @@
       </template>
     </el-dialog>
     
-    <!-- 添加小节对话框 -->
+    <!-- 添加/编辑小节对话框 -->
     <el-dialog
       v-model="sectionDialogVisible"
       title="添加新小节"
@@ -606,49 +541,28 @@
         <p class="dialog-desc">为 "{{ getSelectedChapterTitle() }}" 章节添加新的小节</p>
         <el-form>
           <el-form-item label="小节标题">
-            <el-input v-model="newSectionTitle" placeholder="输入小节标题" />
+            <el-input v-model="section.title" placeholder="输入小节标题" />
           </el-form-item>
           <el-form-item label="小节描述（可选）">
             <el-input
-              v-model="newSectionDescription"
+              v-model="section.description"
               type="textarea"
               placeholder="输入小节描述"
               :rows="3"
             />
           </el-form-item>
-          <el-row :gutter="20">
-            <el-col :span="12">
-              <el-form-item label="时长（分:秒）">
-                <el-input v-model="newSectionDuration" placeholder="例如: 10:30" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="访问权限">
-                <el-select v-model="newSectionAccess" placeholder="选择访问权限" style="width: 100%">
-                  <el-option label="免费" value="free" />
-                  <el-option label="付费" value="paid" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-          </el-row>
-          <el-form-item label="上传内容">
-            <div class="upload-buttons">
-              <el-button>
-                <video class="icon" />
-                上传视频
-              </el-button>
-              <el-button>
-                <file-text class="icon" />
-                上传资料
-              </el-button>
-            </div>
+          <el-form-item label="访问权限">
+            <el-select v-model="section.isFree" placeholder="选择访问权限" style="width: 100%">
+              <el-option label="付费" :value="0" />
+              <el-option label="免费" :value="1" />
+            </el-select>
           </el-form-item>
         </el-form>
       </div>
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="closeSectionDialog">取消</el-button>
-          <el-button type="primary" @click="addSection">创建小节</el-button>
+          <el-button type="primary" @click="addSection()">创建小节</el-button>
         </span>
       </template>
     </el-dialog>
@@ -674,11 +588,18 @@ import {
   Trash,
   Upload,
   Users,
-  Video
+  Video,
 } from 'lucide-vue-next'
 // Element Plus图标
 import { Warning, CircleClose } from '@element-plus/icons-vue'
-import {createChapter, getCourseData, publishCourse, updateCourse} from "@/api/teacher/course.js";
+import {
+  createChapter,
+  createSection,
+  getCourseData,
+  publishCourse,
+  removeChapter, removeSection,
+  updateCourse
+} from "@/api/teacher/course.js";
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 // 组件挂载和生命周期
@@ -709,22 +630,21 @@ const newChapter = ref({
 
 // 小节对话框
 const sectionDialogVisible = ref(false)
-const selectedChapter = ref(null)
-const newSectionTitle = ref('')
-const newSectionDescription = ref('')
-const newSectionDuration = ref('')
-const newSectionAccess = ref('paid')
+const section = ref({
+  courseId: courseId,
+  title: '',
+  description: '',
+  isFree: 0,
+  chapterId: null
+})
 
 // 课程设置表单
 const form = ref({
   title: '',
   description: '',
-  level: 1, // 默认为入门级别
-  price: 0, // 默认价格为0，表示免费
-  isPublished: false,
-  allowEnrollment: true,
-  enableDiscussion: true,
-  enableCertificate: true
+  level: 1,
+  price: 0,
+  isPublished: 0,
 })
 
 // 获取课程数据
@@ -740,8 +660,7 @@ const fetchCourseData = async () => {
     form.value.level = courseData.value.level || 1;
     form.value.price = courseData.value.price || 0;
     form.value.isPublished = courseData.value.status === 2;
-    
-    console.log(`获取课程ID: ${id}`);
+
   } catch (error) {
     console.error("获取课程数据失败:", error);
   }
@@ -750,39 +669,39 @@ const fetchCourseData = async () => {
 // 课程数据
 const courseData = ref({
   id: courseId,
-  title: "Python 数据分析入门",
-  description: "学习使用Python进行数据分析的基础知识和技能，包括数据清洗、可视化和统计分析。适合初学者和希望提升数据分析能力的学习者。",
+  title: "",
+  description: "",
   status: 0,
-  studentCount: 450,
-  lastUpdated: "2023-11-15",
-  coverImage: "/placeholder.svg?height=400&width=600",
+  studentCount: 0,
+  lastUpdated: "",
+  coverImage: "",
   chapters: [
     {
       id: 1,
       title: "课程介绍",
       sections: [
-        { id: 1, title: "课程概述", duration: "10:15", isFree: true, hasVideo: true },
-        { id: 2, title: "学习路径", duration: "08:30", isFree: true, hasVideo: true },
-        { id: 3, title: "环境搭建", duration: "15:45", isFree: true, hasVideo: true },
+        { id: 1, title: "课程概述", duration: "10:15", isFree: true },
+        { id: 2, title: "学习路径", duration: "08:30", isFree: true },
+        { id: 3, title: "环境搭建", duration: "15:45", isFree: true },
       ],
     },
     {
       id: 2,
       title: "Python 基础",
       sections: [
-        { id: 4, title: "Python 语法入门", duration: "20:10", isFree: false, hasVideo: true },
-        { id: 5, title: "数据类型与变量", duration: "18:25", isFree: false, hasVideo: true },
-        { id: 6, title: "控制流与循环", duration: "22:30", isFree: false, hasVideo: true },
-        { id: 7, title: "函数与模块", duration: "25:15", isFree: false, hasVideo: true },
+        { id: 4, title: "Python 语法入门", duration: "20:10", isFree: false },
+        { id: 5, title: "数据类型与变量", duration: "18:25", isFree: false },
+        { id: 6, title: "控制流与循环", duration: "22:30", isFree: false },
+        { id: 7, title: "函数与模块", duration: "25:15", isFree: false },
       ],
     },
     {
       id: 3,
       title: "数据处理基础",
       sections: [
-        { id: 8, title: "NumPy 入门", duration: "30:20", isFree: false, hasVideo: true },
-        { id: 9, title: "Pandas 基础", duration: "35:45", isFree: false, hasVideo: true },
-        { id: 10, title: "数据清洗技巧", duration: "28:15", isFree: false, hasVideo: true },
+        { id: 8, title: "NumPy 入门", duration: "30:20", isFree: false },
+        { id: 9, title: "Pandas 基础", duration: "35:45", isFree: false },
+        { id: 10, title: "数据清洗技巧", duration: "28:15", isFree: false },
       ],
     },
   ],
@@ -810,8 +729,12 @@ const calculateTotalDuration = () => {
   
   courseData.value.chapters.forEach(chapter => {
     chapter.sections.forEach(section => {
-      const [min, sec] = section.duration.split(":").map(Number)
-      totalSeconds += min * 60 + sec
+      if (typeof section.duration === 'string' && section.duration.includes(':')) {
+        const [min, sec] = section.duration.split(":").map(Number)
+        totalSeconds += min * 60 + sec
+      } else if (typeof section.duration === 'number') {
+        totalSeconds += section.duration
+      }
     })
   })
   
@@ -832,36 +755,39 @@ const getActivityIconClass = (type) => {
   }
 }
 
-// 打开添加小节对话框
-const openAddSectionDialog = (chapterId) => {
-  selectedChapter.value = chapterId
+/**
+ * 打开添加小节对话框
+ */
+function openAddSectionDialog(chapterId) {
+  section.value = {
+    courseId: chapterId,
+    title: '',
+    description: '',
+    isFree: 0,
+    chapterId
+  }
   sectionDialogVisible.value = true
-  // 重置表单
-  newSectionTitle.value = ''
-  newSectionDescription.value = ''
-  newSectionDuration.value = ''
-  newSectionAccess.value = 'paid'
 }
 
-// 关闭小节对话框
-const closeSectionDialog = () => {
+/**
+ * 关闭小节对话框
+ */
+function closeSectionDialog() {
   sectionDialogVisible.value = false
-  selectedChapter.value = null
+  section.value = {
+    courseId: courseId,
+    title: '',
+    description: '',
+    isFree: 0,
+    chapterId: null
+  }
 }
 
 // 获取当前选中章节的标题
 const getSelectedChapterTitle = () => {
-  if (!selectedChapter.value) return ''
-  const chapter = courseData.value.chapters.find(ch => ch.id === selectedChapter.value)
+  if (!section.value.chapterId) return ''
+  const chapter = courseData.value.chapters.find(ch => ch.id === section.value.chapterId)
   return chapter ? chapter.title : ''
-}
-
-// 打开添加章节对话框
-const openAddChapterDialog = () => {
-  chapterDialogVisible.value = true
-  // 重置表单
-  newChapter.value.title = ''
-  newChapter.value.description = ''
 }
 
 // 添加章节
@@ -882,13 +808,15 @@ const addChapter = async () => {
 // 添加小节
 const addSection = async () => {
   try {
-    // await createChapter(newChapter.value)
+    await createSection(section.value)
     ElMessage.success("创建成功")
   }catch (error) {
     ElMessage.error(error)
     console.log(error)
   }finally {
     sectionDialogVisible.value = false
+    // 重新获取数据
+    await fetchCourseData()
   }
 }
 
@@ -952,7 +880,7 @@ const saveChanges = async () => {
       price: form.value.price,
     };
 
-    await updateCourse(courseData.value.id, updateData);
+    await updateCourse(updateData);
     
     // 更新本地数据
     courseData.value.title = form.value.title;
@@ -967,13 +895,86 @@ const saveChanges = async () => {
   }
 }
 
+// 编辑章节
+const editChapter = (chapter) => {
+  // 填充表单数据
+  newChapter.value.title = chapter.title
+  newChapter.value.description = chapter.description || ''
+  newChapter.value.id = chapter.id
+  
+  // 打开对话框
+  chapterDialogVisible.value = true
+}
+
+// 删除章节
+const deleteChapter = (chapterId) => {
+  ElMessageBox.confirm(
+    '确定要删除此章节吗？章节中的所有小节也将被删除，此操作无法撤销。',
+    '删除章节',
+    {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(async () => {
+    try {
+      await removeChapter(chapterId);
+      ElMessage.success('章节已删除');
+    } catch (error) {
+      console.error('删除章节失败:', error);
+      ElMessage.error('删除章节失败，请重试');
+    }finally {
+      // 重新获取数据
+      await fetchCourseData()
+    }
+  }).catch(() => {
+    // 用户取消操作
+  });
+}
+
+// 编辑小节
+const editSection = (sectionData, chapterId) => {
+  // 导航到小节编辑页面
+  router.push(`/teacher/courses/${courseId}/sections/${sectionData.id}`)
+}
+
+// 删除小节
+const deleteSection = (sectionId) => {
+  ElMessageBox.confirm(
+    '确定要删除此小节吗？此操作无法撤销。',
+    '删除小节',
+    {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(async () => {
+    try {
+      await removeSection(sectionId);
+      
+      ElMessage.success('小节已删除');
+    } catch (error) {
+      console.error('删除小节失败:', error);
+      ElMessage.error('删除小节失败，请重试');
+    }finally {
+      await fetchCourseData()
+    }
+  }).catch(() => {
+    // 用户取消操作
+  });
+}
+
 // 组件挂载时获取数据
 fetchCourseData()
 </script>
 
-<style scoped>
+<style lang="scss" scoped>
 .course-details {
   padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
 }
 
 /* 头部样式 */
@@ -1028,6 +1029,18 @@ fetchCourseData()
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  
+  .el-button {
+    // 确保按钮文字颜色与背景有足够对比度
+    color: #ffffff;
+    background-color: #28a745;
+    border-color: #28a745;
+    
+    &:hover {
+      background-color: #218838;
+      border-color: #1e7e34;
+    }
+  }
 }
 
 /* 图标样式 */
@@ -1250,106 +1263,204 @@ fetchCourseData()
 }
 
 .chapters-list {
-  width: 100%;
+  margin-top: 20px;
   border: none;
+
+  :deep(.el-collapse-item__header) {
+    border: none;
+    background-color: #f9f9fa;
+    border-radius: 8px;
+    padding: 0 16px;
+    height: auto;
+    line-height: normal;
+  }
+
+  :deep(.el-collapse-item__wrap) {
+    border: none;
+  }
+
+  :deep(.el-collapse-item__content) {
+    padding: 16px;
+  }
 }
 
 .chapter-title-container {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 12px 0;
+  width: 100%;
+  justify-content: space-between;
 }
 
 .drag-handle {
-  width: 16px;
-  height: 16px;
-  color: #909399;
   cursor: move;
+  color: #909399;
+  display: flex;
+  align-items: center;
+  
+  .drag-icon {
+    width: 16px;
+    height: 16px;
+  }
 }
 
 .chapter-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-grow: 1;
 }
 
 .chapter-name {
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 16px;
+  color: #333;
 }
 
 .section-count {
-  font-weight: normal;
+  font-size: 13px;
+  color: #909399;
+  background-color: #f0f2f5;
+  border-radius: 12px;
+  padding: 2px 10px;
+  margin-left: 12px;
 }
 
 .chapter-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+  margin-right: 16px;
+  
+  .action-icon {
+    width: 14px;
+    height: 14px;
+  }
+  
+  .el-button {
+    padding: 6px 10px;
+    &:hover {
+      background-color: #f2f6fc;
+    }
+    
+    &.is-text[type="danger"]:hover {
+      background-color: #fef0f0;
+    }
+  }
 }
 
 .sections-list {
-  margin-left: 28px;
-  margin-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  padding: 0 16px;
 }
 
-.section-item {
+.space-y-2 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.py-2 {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.text-10 {
+  font-size: 10px;
+  height: 20px;
+  padding: 0 5px;
+  line-height: normal;
+}
+
+.mr-1 {
+  margin-right: 0.25rem;
+}
+
+.mr-2 {
+  margin-right: 0.5rem;
+}
+
+.h-3 {
+  height: 0.75rem;
+}
+
+.w-3 {
+  width: 0.75rem;
+}
+
+.h-4 {
+  height: 1rem;
+}
+
+.w-4 {
+  width: 1rem;
+}
+
+.rounded-md {
+  border-radius: 0.375rem;
+}
+
+.border {
+  border: 1px solid #e2e8f0;
+}
+
+.p-2 {
+  padding: 0.5rem;
+}
+
+.flex {
+  display: flex;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.gap-2 {
+  gap: 0.5rem;
+}
+
+.flex-col {
+  flex-direction: column;
+}
+
+.font-medium {
+  font-weight: 500;
+}
+
+.text-xs {
+  font-size: 0.75rem;
+}
+
+.text-muted-foreground {
+  color: #6b7280;
+}
+
+.text-red-500 {
+  color: #ef4444;
+}
+
+.no-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 0;
+  gap: 20px;
+}
+
+.content-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 12px;
-  border: 1px solid #e4e7ed;
-  border-radius: 4px;
-}
+  margin-bottom: 20px;
 
-.section-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.section-details {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.section-title {
-  font-weight: 500;
-  font-size: 14px;
-}
-
-.section-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: #909399;
-}
-
-.access-tag {
-  font-size: 10px;
-  padding: 0 4px;
-  height: 18px;
-}
-
-.has-video {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.video-icon {
-  width: 12px;
-  height: 12px;
-}
-
-.section-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  h3 {
+    font-size: 18px;
+    margin: 0;
+  }
 }
 
 /* 对话框样式 */
