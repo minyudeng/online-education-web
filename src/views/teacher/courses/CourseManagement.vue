@@ -34,8 +34,10 @@
           <filter-icon class="filter-icon" />
         </template>
         <el-option value="all" label="所有状态" />
-        <el-option value="published" label="已发布" />
-        <el-option value="draft" label="草稿" />
+        <el-option value="0" label="草稿" />
+        <el-option value="1" label="审核中" />
+        <el-option value="2" label="已发布" />
+        <el-option value="3" label="已下架" />
       </el-select>
       <el-button type="primary" @click="handleSearch" :disabled="loading">
         <search class="button-icon" />
@@ -101,8 +103,8 @@
           
           <!-- 课程状态和更新时间 -->
           <div class="status-row">
-            <el-tag :type="course.status === 'published' ? 'success' : 'info'" size="small">
-              {{ course.status === 'published' ? '已发布' : '草稿' }}
+            <el-tag :type="course.statusType" size="small">
+              {{ course.statusText }}
             </el-tag>
             <div class="level-tag">
               <award class="level-icon" />
@@ -209,9 +211,7 @@ const fetchCourses = async () => {
       current: pagination.value.current,
       size: pagination.value.size,
       keyword: searchQuery.value || undefined,
-      status: statusFilter.value === 'all' ? undefined : 
-              statusFilter.value === 'published' ? 1 : 0,
-
+      status: statusFilter.value === 'all' ? undefined : parseInt(statusFilter.value)
     })
     
     coursesData.value = response.records
@@ -262,20 +262,41 @@ const getLevelText = (level: number | undefined) => {
   }
 }
 
+// 获取状态文本和类型
+const getStatusInfo = (status: number) => {
+  switch (status) {
+    case 0: 
+      return { text: '草稿', type: 'info' };
+    case 1: 
+      return { text: '审核中', type: 'warning' };
+    case 2: 
+      return { text: '已发布', type: 'success' };
+    case 3: 
+      return { text: '已下架', type: 'danger' };
+    default: 
+      return { text: '未知', type: 'info' };
+  }
+}
+
 // 根据搜索和筛选条件过滤课程
 const filteredCourses = computed(() => {
-  return coursesData.value.map(course => ({
-    id: course.id,
-    title: course.title,
-    description: course.description,
-    status: course.status === 1 ? 'published' : 'draft',
-    students: course.learningCount || 0,
-    chapters: 0, // TODO: 后端接口需要补充这个数据
-    sections: 0, // TODO: 后端接口需要补充这个数据
-    lastUpdated: new Date(course.createTime).toLocaleDateString(),
-    coverImage: course.coverUrl || "/placeholder.svg?height=100&width=180",
-    level: course.level,
-  }))
+  return coursesData.value.map(course => {
+    const statusInfo = getStatusInfo(course.status);
+    return {
+      id: course.id,
+      title: course.title,
+      description: course.description,
+      status: course.status,
+      statusText: statusInfo.text,
+      statusType: statusInfo.type,
+      students: course.learningCount || 0,
+      chapters: 0, // TODO: 后端接口需要补充这个数据
+      sections: 0, // TODO: 后端接口需要补充这个数据
+      lastUpdated: new Date(course.createTime).toLocaleDateString(),
+      coverImage: course.coverUrl || "/placeholder.svg?height=100&width=180",
+      level: course.level,
+    }
+  })
 })
 
 // 导航到课程详情页

@@ -1,12 +1,11 @@
 export interface createCourse {
     title: string
     description: string
-    price: number
+    price?: number
     coverUrl?: string
     categoryId?: number
     teacherId?: number
     level?: number
-    status?: number
 }
 
 export interface CourseDetails {
@@ -35,4 +34,13 @@ export interface CoursePageVO {
     categoryName: string
     learningCount: number
     createTime: string
+}
+
+export interface CourseChapter{
+    id?: number
+    courseId: number
+    title?: string
+    description?: string
+    sort?: number
+    sections?:[]
 }

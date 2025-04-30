@@ -205,7 +205,7 @@ const createCourse = async () => {
     }
     
     // 2. 创建课程
-    const courseData = {
+    const courseData : createCourse = {
       title: newCourse.title,
       description: newCourse.description,
       price: newCourse.price,

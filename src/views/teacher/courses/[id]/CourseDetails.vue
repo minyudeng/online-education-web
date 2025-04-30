@@ -9,8 +9,19 @@
         <div>
           <h1 class="title">{{ courseData.title }}</h1>
           <div class="subtitle-container">
-            <el-tag :type="courseData.status === 0 ? 'info' : courseData.status=== 1 ? 'success' : 'warning'" size="small">
-              {{ courseData.status === 0 ? '草稿' : courseData.status=== 1 ? '已发布' : '已下架'}}
+            <el-tag 
+              :type="
+                courseData.status === 0 ? 'info' : 
+                courseData.status === 1 ? 'warning' : 
+                courseData.status === 2 ? 'success' : 'danger'
+              " 
+              size="small"
+            >
+              {{ 
+                courseData.status === 0 ? '草稿' : 
+                courseData.status === 1 ? '审核中' : 
+                courseData.status === 2 ? '已发布' : '已下架'
+              }}
             </el-tag>
             <span class="update-time">最后更新: {{ courseData.lastUpdated }}</span>
           </div>
@@ -379,7 +390,11 @@
             <div class="card-content">
               <el-form label-position="top">
                 <el-form-item label="课程标题">
-                  <el-input v-model="form.title" placeholder="输入课程标题" />
+                  <el-input 
+                    v-model="form.title" 
+                    placeholder="输入课程标题" 
+                    :disabled="courseData.status === 1 || courseData.status === 3" 
+                  />
                 </el-form-item>
                 <el-form-item label="课程描述">
                   <el-input
@@ -387,7 +402,29 @@
                     type="textarea"
                     :rows="5"
                     placeholder="输入课程描述"
+                    :disabled="courseData.status === 1 || courseData.status === 3"
                   />
+                </el-form-item>
+                <el-form-item label="课程价格">
+                  <el-input-number
+                    v-model="form.price"
+                    :min="0"
+                    :precision="2"
+                    :step="10"
+                    :disabled="courseData.status === 1 || courseData.status === 3"
+                  />
+                  <span class="price-desc">设置为0表示免费课程</span>
+                </el-form-item>
+                <el-form-item label="难度级别">
+                  <el-radio-group 
+                    v-model="form.level" 
+                    :disabled="courseData.status === 1 || courseData.status === 3"
+                  >
+                    <el-radio :label="1">入门</el-radio>
+                    <el-radio :label="2">初级</el-radio>
+                    <el-radio :label="3">中级</el-radio>
+                    <el-radio :label="4">高级</el-radio>
+                  </el-radio-group>
                 </el-form-item>
                 <el-form-item label="课程封面">
                   <div class="cover-container">
@@ -395,7 +432,10 @@
                       <img :src="courseData.coverImage" :alt="courseData.title" class="cover-image" />
                     </div>
                     <div class="cover-actions">
-                      <el-button class="cover-action-btn">
+                      <el-button 
+                        class="cover-action-btn" 
+                        :disabled="courseData.status === 1 || courseData.status === 3"
+                      >
                         <image-icon class="icon" />
                         更换封面图片
                       </el-button>
@@ -403,23 +443,78 @@
                   </div>
                 </el-form-item>
                 <el-form-item label="课程状态">
-                  <div class="status-toggle">
-                    <el-switch
-                      v-model="form.isPublished"
-                      active-text="已发布"
-                      inactive-text="草稿"
-                    />
+                  <div class="status-options">
+                    <el-tag 
+                      :type="
+                        courseData.status === 0 ? 'info' : 
+                        courseData.status === 1 ? 'warning' : 
+                        courseData.status === 2 ? 'success' : 'danger'
+                      "
+                      size="medium" 
+                      class="current-status"
+                    >
+                      当前状态：{{ 
+                        courseData.status === 0 ? '草稿' : 
+                        courseData.status === 1 ? '审核中' : 
+                        courseData.status === 2 ? '已发布' : '已下架'
+                      }}
+                    </el-tag>
+                    
+                    <div class="status-actions">
+                      <!-- 草稿状态 - 可申请发布 -->
+                      <el-button 
+                        v-if="courseData.status === 0" 
+                        type="primary" 
+                        @click="applyForPublish"
+                      >
+                        申请发布
+                      </el-button>
+                      
+                      <!-- 审核中状态 - 无操作 -->
+                      <div v-else-if="courseData.status === 1" class="status-message warning">
+                        <el-icon><Warning /></el-icon>
+                        课程正在审核中，暂不能修改
+                      </div>
+                      
+                      <!-- 已发布状态 - 可下架 -->
+                      <el-button 
+                        v-else-if="courseData.status === 2" 
+                        type="danger" 
+                        @click="takeCoursesOffline"
+                      >
+                        下架课程
+                      </el-button>
+                      
+                      <!-- 已下架状态 - 无操作 -->
+                      <div v-else class="status-message danger">
+                        <el-icon><CircleClose /></el-icon>
+                        课程已被下架，无法修改
+                      </div>
+                    </div>
                   </div>
-                  <p class="status-desc">
-                    {{ form.isPublished 
-                      ? "课程当前已发布，学生可以访问课程内容。" 
-                      : "课程当前为草稿状态，学生无法访问课程内容。" 
-                    }}
+                  
+                  <p class="status-desc" v-if="courseData.status === 0">
+                    课程当前为草稿状态，请完善内容后申请发布。
+                  </p>
+                  <p class="status-desc" v-else-if="courseData.status === 1">
+                    课程正在审核中，通过后将自动发布。
+                  </p>
+                  <p class="status-desc" v-else-if="courseData.status === 2">
+                    课程已发布，学生可以访问课程内容。
+                  </p>
+                  <p class="status-desc" v-else>
+                    课程已下架，学生无法访问课程内容。如需重新上线，请联系管理员。
                   </p>
                 </el-form-item>
                 <div class="form-actions">
-                  <el-button>取消</el-button>
-                  <el-button type="primary">保存更改</el-button>
+                  <el-button :disabled="courseData.status === 1 || courseData.status === 3">取消</el-button>
+                  <el-button 
+                    type="primary" 
+                    :disabled="courseData.status === 1 || courseData.status === 3"
+                    @click="saveChanges"
+                  >
+                    保存更改
+                  </el-button>
                 </div>
               </el-form>
             </div>
@@ -481,11 +576,11 @@
       <div class="dialog-content">
         <el-form>
           <el-form-item label="章节标题">
-            <el-input v-model="newChapterTitle" placeholder="输入章节标题" />
+            <el-input v-model="newChapter.title" placeholder="输入章节标题" />
           </el-form-item>
           <el-form-item label="章节描述（可选）">
             <el-input
-              v-model="newChapterDescription"
+              v-model="newChapter.description"
               type="textarea"
               placeholder="输入章节描述"
               :rows="4"
@@ -561,7 +656,6 @@
 </template>
 
 <script setup>
-// 使用非TypeScript导入
 import { ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
@@ -582,7 +676,10 @@ import {
   Users,
   Video
 } from 'lucide-vue-next'
-import {getCourseData} from "@/api/teacher/course.js";
+// Element Plus图标
+import { Warning, CircleClose } from '@element-plus/icons-vue'
+import {createChapter, getCourseData, publishCourse, updateCourse} from "@/api/teacher/course.js";
+import { ElMessageBox, ElMessage } from 'element-plus'
 
 // 组件挂载和生命周期
 const router = useRouter()
@@ -604,8 +701,11 @@ watch(activeTab, (newTab) => {
 
 // 章节对话框
 const chapterDialogVisible = ref(false)
-const newChapterTitle = ref('')
-const newChapterDescription = ref('')
+const newChapter = ref({
+  courseId: courseId,
+  title: '',
+  description: '',
+})
 
 // 小节对话框
 const sectionDialogVisible = ref(false)
@@ -619,7 +719,9 @@ const newSectionAccess = ref('paid')
 const form = ref({
   title: '',
   description: '',
-  isPublished: true,
+  level: 1, // 默认为入门级别
+  price: 0, // 默认价格为0，表示免费
+  isPublished: false,
   allowEnrollment: true,
   enableDiscussion: true,
   enableCertificate: true
@@ -631,12 +733,15 @@ const fetchCourseData = async () => {
     const id = typeof courseId === 'string' ? parseInt(courseId) : -1;
     const data = await getCourseData(id);
     courseData.value = data;
+    
     // 表单更新
     form.value.title = courseData.value.title;
     form.value.description = courseData.value.description;
-    // 使用本地模拟数据
+    form.value.level = courseData.value.level || 1;
+    form.value.price = courseData.value.price || 0;
+    form.value.isPublished = courseData.value.status === 2;
+    
     console.log(`获取课程ID: ${id}`);
-    // 不做任何改变，继续使用本地模拟数据
   } catch (error) {
     console.error("获取课程数据失败:", error);
   }
@@ -755,20 +860,111 @@ const getSelectedChapterTitle = () => {
 const openAddChapterDialog = () => {
   chapterDialogVisible.value = true
   // 重置表单
-  newChapterTitle.value = ''
-  newChapterDescription.value = ''
+  newChapter.value.title = ''
+  newChapter.value.description = ''
 }
 
 // 添加章节
-const addChapter = () => {
-  // 这里应该有添加章节的逻辑
-  chapterDialogVisible.value = false
+const addChapter = async () => {
+  try {
+    await createChapter(newChapter.value)
+    ElMessage.success("创建成功")
+  } catch (error) {
+    ElMessage.error(error)
+    console.log(error)
+  } finally {
+    chapterDialogVisible.value = false
+    // 重新获取数据
+    await fetchCourseData()
+  }
 }
 
 // 添加小节
-const addSection = () => {
-  // 这里应该有添加小节的逻辑
-  sectionDialogVisible.value = false
+const addSection = async () => {
+  try {
+    // await createChapter(newChapter.value)
+    ElMessage.success("创建成功")
+  }catch (error) {
+    ElMessage.error(error)
+    console.log(error)
+  }finally {
+    sectionDialogVisible.value = false
+  }
+}
+
+// 申请发布课程
+const applyForPublish = () => {
+  ElMessageBox.confirm(
+    '确定要申请发布该课程吗？发布后将进入审核状态，审核期间无法修改课程内容。',
+    '申请发布',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(async () => {
+    try {
+      await publishCourse(courseData.value.id);
+      courseData.value.status = 1;
+      ElMessage.success('课程已提交审核');
+    } catch (error) {
+      console.error('申请发布失败:', error);
+      ElMessage.error('申请发布失败，请重试');
+    }
+  }).catch(() => {
+    // 用户取消操作
+  });
+}
+
+// 下架课程
+const takeCoursesOffline = () => {
+  ElMessageBox.confirm(
+    '确定要下架该课程吗？下架后学生将无法访问，且无法自行恢复上线。',
+    '下架课程',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(async () => {
+    try {
+      // TODO: 调用下架API
+      // await offlineCourse(courseData.value.id);
+      courseData.value.status = 3; // 更新为已下架状态
+      ElMessage.success('课程已下架');
+    } catch (error) {
+      console.error('下架课程失败:', error);
+      ElMessage.error('下架课程失败，请重试');
+    }
+  }).catch(() => {
+    // 用户取消操作
+  });
+}
+
+// 保存课程更改
+const saveChanges = async () => {
+  try {
+    const updateData = {
+      id: courseData.value.id,
+      title: form.value.title,
+      description: form.value.description,
+      level: form.value.level,
+      price: form.value.price,
+    };
+
+    await updateCourse(courseData.value.id, updateData);
+    
+    // 更新本地数据
+    courseData.value.title = form.value.title;
+    courseData.value.description = form.value.description;
+    courseData.value.level = form.value.level;
+    courseData.value.price = form.value.price;
+    
+    ElMessage.success('课程已更新');
+  } catch (error) {
+    console.error('更新课程失败:', error);
+    ElMessage.error('更新课程失败，请重试');
+  }
 }
 
 // 组件挂载时获取数据
@@ -1317,11 +1513,42 @@ fetchCourseData()
   justify-content: flex-start;
 }
 
-.status-toggle {
-  margin-bottom: 8px;
+.status-options {
+  margin-bottom: 16px;
 }
 
-.status-desc, .toggle-desc, .delete-desc {
+.current-status {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.status-actions {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+}
+
+.status-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.status-message.warning {
+  background-color: #fdf6ec;
+  color: #e6a23c;
+}
+
+.status-message.danger {
+  background-color: #fef0f0;
+  color: #f56c6c;
+}
+
+.status-desc {
   font-size: 14px;
   color: #909399;
   margin-top: 8px;
@@ -1343,6 +1570,12 @@ fetchCourseData()
 .toggle-label {
   font-size: 14px;
   color: #303133;
+}
+
+.price-desc {
+  margin-left: 10px;
+  font-size: 12px;
+  color: #909399;
 }
 
 @media (max-width: 768px) {

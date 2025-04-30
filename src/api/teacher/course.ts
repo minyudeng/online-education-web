@@ -1,5 +1,5 @@
 import request from '@/utils/request'
-import type { createCourse, CourseDetails, CoursePageVO } from "@/types/course"
+import type {createCourse, CourseDetails, CoursePageVO, CourseChapter} from "@/types/course"
 
 // 创建课程
 export const createCourseApi = (course: createCourse) => {
@@ -29,7 +29,7 @@ export const getCourseDetail = (id: number) => {
 }
 
 // 更新课程
-export const updateCourse = (id: number, course: Partial<createCourse>) => {
+export const updateCourse = (id: number, course: FormData) => {
   return request.put<boolean>(`/course/${id}`, course)
 }
 
@@ -51,4 +51,9 @@ export const offlineCourse = (id: number) => {
 // 获取课程数据
 export const getCourseData = (id: number) => {
   return request.get<number>(`/course/courseData/${id}`)
+}
+
+// 创建章节
+export const createChapter = (chapter: CourseChapter) => {
+  return request.post<CourseChapter>(`/course/chapter`, chapter)
 }
