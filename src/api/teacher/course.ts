@@ -80,7 +80,12 @@ export const getSectionDetail = (sectionId: number) => {
 
 // 更新小节
 export const updateSection = (section: CourseSection) => {
-  return request.put<boolean>(`/course/section`, section)
+  return request.put<boolean>(`/course/section/${section.id}`, section)
+}
+
+// 更新小节URL
+export const updateSectionUrl = (section: CourseSection) => {
+  return request.put<boolean>(`/course/section/url`, section)
 }
 
 // 删除小节
@@ -99,15 +104,9 @@ export const uploadSectionVideo = (sectionId: number, file: File) => {
   })
 }
 
-// 上传小节附件
-export const uploadSectionAttachment = (sectionId: number, file: File) => {
-  const formData = new FormData()
-  formData.append('file', file)
-  return request.post<SectionAttachment>(`/course/section/${sectionId}/attachment`, formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data'
-    }
-  })
+// 创建小节附件
+export const createSectionAttachment = (attachment: SectionAttachment) => {
+  return request.post<SectionAttachment>('/course/attachment', attachment)
 }
 
 // 删除小节附件

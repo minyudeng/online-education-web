@@ -84,7 +84,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue';
 import { X as XIcon, UploadCloud as UploadCloudIcon } from 'lucide-vue-next';
-import { uploadFile } from '@/api/upload';
+import {FileBizType, uploadFile} from '@/api/upload';
 import { createCourseApi } from '@/api/teacher/course';
 import { ElMessage } from 'element-plus';
 import type { createCourse } from '@/types/course';
@@ -199,8 +199,7 @@ const createCourse = async () => {
     let coverUrl = newCourse.coverUrl;
     
     if (coverFile.value) {
-      // 使用专门的课程封面上传接口
-      const uploadResult = await uploadFile(coverFile.value, "course_cover");
+      const uploadResult = await uploadFile(coverFile.value, FileBizType.COURSE_COVER);
       coverUrl = uploadResult.url;
     }
     

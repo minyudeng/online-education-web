@@ -92,8 +92,8 @@
               <el-col :xs="24" :sm="12">
                 <el-form-item label="访问权限">
                   <div class="flex items-center space-x-2">
-                    <el-switch v-model="editForm.isFree" />
-                    <span>{{ editForm.isFree ? '免费' : '付费' }}</span>
+                    <el-switch v-model="editForm.isFree" :active-value="0" :inactive-value="1" />
+                    <span>{{ editForm.isFree === 1 ? '免费' : '付费' }}</span>
                   </div>
                 </el-form-item>
               </el-col>
@@ -139,16 +139,14 @@
                 <template v-if="sectionData.videoUrl">
                   <div class="video-container">
                     <div class="video-player">
-                      <img 
-                        :src="sectionData.videoThumbnail || '/placeholder.svg'" 
-                        alt="视频缩略图" 
-                        class="thumbnail"
-                      />
-                      <div class="play-button-container">
-                        <el-button class="play-button" circle>
-                          <play class="play-icon" />
-                        </el-button>
-                      </div>
+                      <video 
+                        ref="videoPlayer"
+                        :src="sectionData.videoUrl" 
+                        :poster="sectionData.videoThumbnail" 
+                        class="video-element"
+                        controls
+                        preload="metadata"
+                      ></video>
                     </div>
                   </div>
                   <div class="video-actions">
@@ -156,7 +154,7 @@
                       <upload class="icon" />
                       替换视频
                     </el-button>
-                    <el-button>
+                    <el-button @click="openVideoPreview">
                       <eye class="icon" />
                       预览
                     </el-button>
@@ -238,18 +236,15 @@
                   <div v-for="attachment in sectionData.attachments" :key="attachment.id" class="attachment-item">
                     <div class="attachment-info">
                       <div class="file-icon-container">
-                        <component :is="getFileIcon(attachment.name)" />
+                        <component :is="getFileIcon(attachment.fileName || '')" />
                       </div>
                       <div class="file-details">
-                        <p class="file-name">{{ attachment.name }}</p>
-                        <p class="file-size">{{ attachment.size }}</p>
+                        <p class="file-name">{{ attachment.fileName }}</p>
+                        <p class="file-size">{{ formatFileSize(attachment.fileSize) }}</p>
                       </div>
                     </div>
                     <div class="attachment-actions">
-                      <el-button text circle>
-                        <eye class="action-icon" />
-                      </el-button>
-                      <el-button text circle>
+                      <el-button text circle @click="downloadAttachment(attachment.fileUrl, attachment.fileName)">
                         <download class="action-icon" />
                       </el-button>
                       <el-button text circle type="danger" @click="handleDeleteAttachment(attachment.id)">
@@ -354,7 +349,7 @@
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="deleteVideoDialogVisible = false">取消</el-button>
-          <el-button type="danger" @click="confirmDeleteVideo">删除</el-button>
+          <el-button type="danger" @click="confirmDeleteVideoAction">删除</el-button>
         </span>
       </template>
     </el-dialog>
@@ -373,11 +368,44 @@
         </span>
       </template>
     </el-dialog>
+
+    <!-- 文件上传input -->
+    <input
+      type="file"
+      ref="videoFileInput"
+      style="display: none"
+      @change="handleVideoFileChange"
+      accept="video/mp4,video/avi,video/mov,video/quicktime"
+    />
+    <input
+      type="file"
+      ref="attachmentFileInput"
+      style="display: none"
+      @change="handleAttachmentFileChange"
+      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.jpg,.jpeg,.png"
+    />
+
+    <!-- 视频预览对话框 -->
+    <el-dialog
+      v-model="videoPreviewVisible"
+      title="视频预览"
+      width="800px"
+      destroy-on-close
+    >
+      <div class="video-preview-container">
+        <video 
+          :src="sectionData.videoUrl"
+          class="video-preview"
+          controls
+          autoplay
+        ></video>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, computed, h } from 'vue'
+import { ref, onMounted, h } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   ArrowLeft,
@@ -402,9 +430,19 @@ import {
   Table,
   FileCode,
   Package,
-  Play
 } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
+import {
+  getSectionDetail,
+  updateSection,
+  removeSection,
+  updateSectionUrl,
+  createSectionAttachment
+} from '@/api/teacher/course'
+import { 
+  uploadSectionVideo, 
+  uploadSectionAttachment,
+} from '@/api/upload'
 
 // 页面路由参数
 const router = useRouter()
@@ -423,6 +461,11 @@ const deleteAttachmentDialogVisible = ref(false)
 const deleteVideoDialogVisible = ref(false)
 const deleteSectionDialogVisible = ref(false)
 const attachmentToDelete = ref(null)
+const videoPreviewVisible = ref(false)
+
+// 文件上传相关
+const videoFileInput = ref(null)
+const attachmentFileInput = ref(null)
 
 // 小节数据
 const sectionData = ref({
@@ -434,7 +477,7 @@ const sectionData = ref({
   chapterTitle: '',
   courseName: '',
   duration: '',
-  isFree: false,
+  isFree: 0,
   resourceType: 1,
   videoUrl: '',
   videoThumbnail: '',
@@ -451,7 +494,7 @@ const editForm = ref({
   description: '',
   chapterId: 0,
   duration: '',
-  isFree: false,
+  isFree: 0,
   resourceType: 1
 })
 
@@ -463,44 +506,30 @@ onMounted(async () => {
 // 获取小节详情
 const fetchSectionDetail = async () => {
   try {
-    // TODO 实际项目中应该从API获取数据
-    // const data = await getSectionDetail(sectionId)
-    // sectionData.value = data
+    const data = await getSectionDetail(Number(sectionId))
     
-    // 模拟数据
-    sectionData.value = {
-      id: sectionId,
-      courseId: courseId,
-      title: 'Python 语法入门',
-      description: '本节将介绍Python的基本语法，包括变量、数据类型、运算符和表达式等内容。适合零基础学习者。',
-      chapterId: 1,
-      chapterTitle: 'Python 基础',
-      courseName: 'Python 数据分析入门',
-      duration: '20:10',
-      isFree: false,
-      resourceType: 1,
-      videoUrl: '/placeholder.svg',
-      videoThumbnail: '/placeholder.svg?height=200&width=350',
-      attachments: [
-        { id: 1, name: 'Python基础语法.pdf', fileType: 'pdf', size: '2.4 MB', url: '#' },
-        { id: 2, name: '练习题.docx', fileType: 'docx', size: '1.1 MB', url: '#' },
-        { id: 3, name: '示例代码.zip', fileType: 'zip', size: '3.7 MB', url: '#' },
-        { id: 4, name: '课程幻灯片.pptx', fileType: 'pptx', size: '5.2 MB', url: '#' },
-      ],
-      transcript: `在这节课中，我们将学习Python的基本语法。\n\nPython是一种高级编程语言，它的设计强调代码的可读性。Python的语法允许程序员用更少的代码行数表达概念，这使得Python成为初学者学习编程的理想选择。\n\n首先，我们来看看Python中的变量。在Python中，你不需要声明变量的类型，只需要给它赋值即可。例如：\n\nx = 5\ny = "Hello, World!"\n\n这里，x是一个整数，y是一个字符串。Python会自动识别变量的类型。`,
-      lastUpdated: '2023-11-15'
+    // 确保videoUrl字段存在
+    if (data.url && !data.videoUrl) {
+      data.videoUrl = data.url
     }
+    
+    // 如果有视频URL但没有缩略图，则自动生成缩略图URL
+    if (data.videoUrl && !data.videoThumbnail) {
+      data.videoThumbnail = data.videoUrl + '?x-oss-process=video/snapshot,t_1,f_jpg,w_800,h_450'
+    }
+    
+    sectionData.value = data
     
     // 填充编辑表单
     editForm.value = {
       id: sectionData.value.id,
       courseId: sectionData.value.courseId,
       title: sectionData.value.title,
-      description: sectionData.value.description,
+      description: sectionData.value.description || '',
       chapterId: sectionData.value.chapterId,
-      duration: sectionData.value.duration,
+      duration: sectionData.value.duration || '',
       isFree: sectionData.value.isFree,
-      resourceType: sectionData.value.resourceType
+      resourceType: sectionData.value.resourceType || 1
     }
   } catch (error) {
     console.error('获取小节详情失败:', error)
@@ -508,47 +537,135 @@ const fetchSectionDetail = async () => {
   }
 }
 
-// 模拟视频上传
+// 处理视频上传按钮点击
 const handleVideoUpload = () => {
+  videoFileInput.value.click()
+}
+
+// 处理视频文件选择
+const handleVideoFileChange = async (event) => {
+  const file = event.target.files[0]
+  if (!file) return
+  
+  // 检查文件类型
+  const validTypes = ['video/mp4', 'video/avi', 'video/mov', 'video/quicktime']
+  if (!validTypes.includes(file.type)) {
+    ElMessage.error('请上传MP4、AVI或MOV格式的视频文件')
+    event.target.value = ''
+    return
+  }
+  
+  // 检查文件大小 (500MB = 500 * 1024 * 1024)
+  const maxSize = 500 * 1024 * 1024
+  if (file.size > maxSize) {
+    ElMessage.error('视频文件不能超过500MB')
+    event.target.value = ''
+    return
+  }
+  
   uploadingVideo.value = true
   uploadProgress.value = 0
   
-  const interval = setInterval(() => {
-    uploadProgress.value += 5
-    if (uploadProgress.value >= 100) {
-      clearInterval(interval)
-      uploadingVideo.value = false
-      sectionData.value.videoUrl = '/placeholder.svg'
-      sectionData.value.videoThumbnail = '/placeholder.svg?height=200&width=350'
-      ElMessage.success('视频上传成功')
+  try {
+    const video = await uploadSectionVideo(
+      file, 
+      (percentage) => {
+        uploadProgress.value = percentage
+      }
+    )
+    const url = video.url
+    console.log(url)
+
+    // 更新section的url
+    try {
+      const sectionUpdateData = {
+        id: Number(sectionId),
+        url: url
+      }
+      await updateSectionUrl(sectionUpdateData)
+    } catch (error) {
+      console.error('更新视频URL失败:', error)
+      ElMessage.warning('视频已上传，但更新视频URL失败')
     }
-  }, 200)
+    
+    ElMessage.success('视频上传成功')
+    
+    // 刷新小节数据
+    await fetchSectionDetail()
+  } catch (error) {
+    console.error('视频上传失败:', error)
+    ElMessage.error('视频上传失败: ' + (error.message || '未知错误'))
+  } finally {
+    uploadingVideo.value = false
+    // 清空文件输入框，允许再次选择相同文件
+    event.target.value = ''
+  }
 }
 
-// 模拟附件上传
+// 处理附件上传按钮点击
 const handleAttachmentUpload = () => {
+  attachmentFileInput.value.click()
+}
+
+// 处理附件文件选择
+const handleAttachmentFileChange = async (event) => {
+  const file = event.target.files[0]
+  if (!file) return
+  
+  // 检查文件类型
+  const validExtensions = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.zip', '.rar', '.jpg', '.jpeg', '.png']
+  const fileExtension = '.' + file.name.split('.').pop().toLowerCase()
+  if (!validExtensions.some(ext => fileExtension === ext)) {
+    ElMessage.error('请上传允许的文件格式')
+    event.target.value = ''
+    return
+  }
+  
+  // 检查文件大小 (50MB = 50 * 1024 * 1024)
+  const maxSize = 50 * 1024 * 1024
+  if (file.size > maxSize) {
+    ElMessage.error('附件文件不能超过50MB')
+    event.target.value = ''
+    return
+  }
+  
   uploadingAttachment.value = true
   attachmentProgress.value = 0
   
-  const interval = setInterval(() => {
-    attachmentProgress.value += 10
-    if (attachmentProgress.value >= 100) {
-      clearInterval(interval)
-      uploadingAttachment.value = false
-      
-      // 添加一个新附件
-      const newId = Math.max(...sectionData.value.attachments.map(a => a.id), 0) + 1
-      sectionData.value.attachments.push({
-        id: newId,
-        name: '新文件.pdf',
-        fileType: 'pdf',
-        size: '1.5 MB',
-        url: '#'
-      })
-      
-      ElMessage.success('附件上传成功')
+  try {
+    // 使用upload.ts中的方法上传附件文件
+    const uploadResult = await uploadSectionAttachment(
+      file, 
+      (percentage) => {
+        attachmentProgress.value = percentage
+      }
+    )
+    
+    // 创建附件记录
+    const attachmentData = {
+      courseId: Number(courseId),
+      sectionId: Number(sectionId),
+      fileId: Number(uploadResult.id),
+      fileName: uploadResult.fileName,
+      fileUrl: uploadResult.url,
+      fileSize: uploadResult.fileSize,
+      fileType: fileExtension.substring(1), // 移除 . 符号
     }
-  }, 100)
+    
+    // 调用API保存附件记录
+    await createSectionAttachment(attachmentData)
+    
+    // 刷新小节数据
+    await fetchSectionDetail()
+    ElMessage.success('附件上传成功')
+  } catch (error) {
+    console.error('附件上传失败:', error)
+    ElMessage.error('附件上传失败: ' + (error.message || '未知错误'))
+  } finally {
+    uploadingAttachment.value = false
+    // 清空文件输入框，允许再次选择相同文件
+    event.target.value = ''
+  }
 }
 
 // 准备删除附件
@@ -560,10 +677,9 @@ const handleDeleteAttachment = (id) => {
 // 确认删除附件
 const confirmDeleteAttachment = async () => {
   try {
-    // 实际应调用API
-    // await deleteSectionAttachment(attachmentToDelete.value)
+    await deleteSectionAttachment(attachmentToDelete.value)
     
-    // 模拟删除
+    // 从本地列表中移除附件
     sectionData.value.attachments = sectionData.value.attachments.filter(
       a => a.id !== attachmentToDelete.value
     )
@@ -573,16 +689,34 @@ const confirmDeleteAttachment = async () => {
     attachmentToDelete.value = null
   } catch (error) {
     console.error('删除附件失败:', error)
-    ElMessage.error('删除附件失败')
+    ElMessage.error('删除附件失败: ' + (error.message || '未知错误'))
   }
 }
 
 // 准备删除视频
 const confirmDeleteVideo = () => {
-  deleteVideoDialogVisible.value = false
-  sectionData.value.videoUrl = ''
-  sectionData.value.videoThumbnail = ''
-  ElMessage.success('视频已删除')
+  deleteVideoDialogVisible.value = true
+}
+
+// 确认删除视频操作
+const confirmDeleteVideoAction = async () => {
+  try {
+    // 使用upload.ts中的方法删除视频
+    await deleteSectionVideo(Number(sectionId))
+    
+    // 清空视频相关数据
+    sectionData.value.videoUrl = ''
+    sectionData.value.videoThumbnail = ''
+    
+    ElMessage.success('视频已删除')
+    deleteVideoDialogVisible.value = false
+    
+    // 刷新小节数据
+    await fetchSectionDetail()
+  } catch (error) {
+    console.error('删除视频失败:', error)
+    ElMessage.error('删除视频失败: ' + (error.message || '未知错误'))
+  }
 }
 
 // 准备删除小节
@@ -593,8 +727,7 @@ const confirmDelete = () => {
 // 确认删除小节
 const confirmDeleteSection = async () => {
   try {
-    // 实际应调用API
-    // await deleteSection(sectionId)
+    await removeSection(Number(sectionId))
     
     ElMessage.success('小节已删除')
     deleteSectionDialogVisible.value = false
@@ -603,30 +736,43 @@ const confirmDeleteSection = async () => {
     router.push(`/teacher/courses/${courseId}`)
   } catch (error) {
     console.error('删除小节失败:', error)
-    ElMessage.error('删除小节失败')
+    ElMessage.error('删除小节失败: ' + (error.message || '未知错误'))
   }
 }
 
 // 保存修改
 const saveChanges = async () => {
   try {
-    // 实际应调用API
-    // await updateSection(editForm.value)
+    // 验证表单数据
+    if (!editForm.value.title) {
+      ElMessage.warning('小节标题不能为空')
+      return
+    }
     
-    // 更新本地数据
-    sectionData.value = {
-      ...sectionData.value,
+    // 转换时长为数字
+    // 准备API所需数据格式
+    const sectionData = {
+      id: Number(editForm.value.id),
+      courseId: Number(editForm.value.courseId),
+      chapterId: Number(editForm.value.chapterId),
       title: editForm.value.title,
       description: editForm.value.description,
       duration: editForm.value.duration,
-      isFree: editForm.value.isFree
+      isFree: editForm.value.isFree,
+      resourceType: editForm.value.resourceType
     }
+    
+    // 调用更新API
+    await updateSection(sectionData)
+    
+    // 更新本地数据
+    await fetchSectionDetail()
     
     ElMessage.success('修改已保存')
     isEditing.value = false
   } catch (error) {
     console.error('保存修改失败:', error)
-    ElMessage.error('保存修改失败')
+    ElMessage.error('保存修改失败: ' + (error.message || '未知错误'))
   }
 }
 
@@ -659,6 +805,41 @@ const getFileIcon = (fileName) => {
       return h(VideoIcon, { color: '#F39C12', size: 28 })
     default:
       return h(FileCode, { color: '#95A5A6', size: 28 })
+  }
+}
+
+// 打开视频预览
+const openVideoPreview = () => {
+  videoPreviewVisible.value = true
+}
+
+// 格式化文件大小
+const formatFileSize = (bytes) => {
+  if (!bytes || bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+}
+
+// 下载附件
+const downloadAttachment = (url, originalFileName) => {
+  try {
+    // 创建下载链接
+    const a = document.createElement('a')
+    a.href = url
+    // 使用原始文件名而不是存储的文件名
+    a.download = originalFileName
+    a.target = '_blank' // 在新标签页打开，避免跨域问题
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    
+    // 提示用户
+    ElMessage.success(`正在下载: ${originalFileName}`)
+  } catch (error) {
+    console.error('下载文件失败:', error)
+    ElMessage.error('下载文件失败')
   }
 }
 </script>
@@ -805,31 +986,10 @@ const getFileIcon = (fileName) => {
   background-color: #000;
 }
 
-.thumbnail {
+.video-element {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.play-button-container {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.play-button {
-  width: 64px;
-  height: 64px;
-  background-color: rgba(255, 255, 255, 0.8);
-  border: none;
-}
-
-.play-icon {
-  width: 24px;
-  height: 24px;
-  color: #409eff;
 }
 
 .video-actions {
@@ -1047,5 +1207,21 @@ const getFileIcon = (fileName) => {
 .section-description {
   color: #606266;
   line-height: 1.6;
+}
+
+/* 视频预览对话框样式 */
+.video-preview-container {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.video-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 </style>

@@ -51,6 +51,7 @@ export interface CourseSection {
     chapterId: number
     title: string
     description?: string
+    url?: string
     duration?: number
     isFree?: number
     resourceType?: number
