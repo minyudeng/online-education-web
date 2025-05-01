@@ -437,7 +437,7 @@ import {
   updateSection,
   removeSection,
   updateSectionUrl,
-  createSectionAttachment
+  createSectionAttachment, deleteSectionAttachment
 } from '@/api/teacher/course'
 import { 
   uploadSectionVideo, 
@@ -679,14 +679,11 @@ const confirmDeleteAttachment = async () => {
   try {
     await deleteSectionAttachment(attachmentToDelete.value)
     
-    // 从本地列表中移除附件
-    sectionData.value.attachments = sectionData.value.attachments.filter(
-      a => a.id !== attachmentToDelete.value
-    )
-    
     ElMessage.success('附件已删除')
     deleteAttachmentDialogVisible.value = false
     attachmentToDelete.value = null
+    // 刷新小节数据
+    await fetchSectionDetail()
   } catch (error) {
     console.error('删除附件失败:', error)
     ElMessage.error('删除附件失败: ' + (error.message || '未知错误'))

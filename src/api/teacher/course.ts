@@ -111,5 +111,5 @@ export const createSectionAttachment = (attachment: SectionAttachment) => {
 
 // 删除小节附件
 export const deleteSectionAttachment = (attachmentId: number) => {
-  return request.delete<boolean>(`/course/section/attachment/${attachmentId}`)
+  return request.delete<boolean>(`/course/attachment/${attachmentId}`)
 }
