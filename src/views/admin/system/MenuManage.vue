@@ -191,6 +191,7 @@ const handleAddSub = (row: any) => {
   resetForm()
   isEdit.value = false
   form.parentId = row.id
+  selectedParentMenu.value = row.id
   dialogTitle.value = '新增菜单'
   dialogVisible.value = true
 }

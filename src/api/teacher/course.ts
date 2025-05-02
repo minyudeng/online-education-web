@@ -23,11 +23,6 @@ export const getCourseList = (params: {
   }>('/course/list', params)
 }
 
-// 获取课程详情
-export const getCourseDetail = (id: number) => {
-  return request.get<CourseDetails>(`/course/${id}`)
-}
-
 // 更新课程
 export const updateCourse = (course: FormData) => {
   return request.put<boolean>(`/course`, course)

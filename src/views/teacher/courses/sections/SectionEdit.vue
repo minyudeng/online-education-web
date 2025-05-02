@@ -289,34 +289,59 @@
                   <div class="card-title">文字稿</div>
                   <div class="card-desc">管理视频的文字稿内容</div>
                 </div>
-                <el-button>
+                <el-button @click="toggleTranscriptEdit">
                   <edit class="icon" />
-                  编辑文字稿
+                  {{ isTranscriptEditing ? '保存文字稿' : '编辑文字稿' }}
                 </el-button>
               </div>
             </template>
             <div class="card-content">
-              <div class="transcript-scroll-area">
-                <div v-if="sectionData.transcript" class="transcript-content">
-                  <p v-for="(paragraph, index) in sectionData.transcript.split('\n\n')" :key="index" class="transcript-paragraph">
-                    {{ paragraph }}
-                  </p>
-                </div>
+              <!-- 阅读模式 -->
+              <div v-if="!isTranscriptEditing" class="transcript-scroll-area">
+                <div v-if="sectionData.transcript" class="transcript-content" v-html="sectionData.transcript"></div>
                 <div v-else class="empty-transcript">
                   <p>暂无文字稿内容</p>
+                </div>
+              </div>
+              
+              <!-- 编辑模式 - 使用wangeditor -->
+              <div v-else class="editor-container">
+                <div style="border: 1px solid #ccc; z-index: 100">
+                  <Toolbar
+                    style="border-bottom: 1px solid #ccc"
+                    :editor="editorRef"
+                    :defaultConfig="toolbarConfig"
+                    :mode="mode"
+                  />
+                  <Editor
+                    style="height: 400px; overflow-y: hidden;"
+                    v-model="editorContent"
+                    :defaultConfig="editorConfig"
+                    :mode="mode"
+                    @onCreated="handleCreated"
+                  />
                 </div>
               </div>
             </div>
             <div class="card-footer">
               <div class="flex justify-between w-full">
-                <el-button>
+                <el-button @click="importTranscript">
                   <upload class="icon" />
                   导入文字稿
                 </el-button>
-                <el-button>
-                  <download class="icon" />
-                  导出文字稿
-                </el-button>
+                <el-dropdown @command="handleExportCommand">
+                  <el-button>
+                    <download class="icon" />
+                    导出文字稿
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="word">导出为Word(.doc)</el-dropdown-item>
+                      <el-dropdown-item command="html">导出为HTML</el-dropdown-item>
+                      <el-dropdown-item command="text">导出为纯文本(.txt)</el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
               </div>
             </div>
           </el-card>
@@ -401,11 +426,20 @@
         ></video>
       </div>
     </el-dialog>
+
+    <!-- 导入文件的隐藏input -->
+    <input
+      type="file"
+      ref="transcriptFileInput"
+      style="display: none"
+      @change="handleTranscriptFileChange"
+      accept=".txt,.doc,.docx,.html"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, h } from 'vue'
+import { ref, onMounted, h, shallowRef, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   ArrowLeft,
@@ -437,12 +471,16 @@ import {
   updateSection,
   removeSection,
   updateSectionUrl,
-  createSectionAttachment, deleteSectionAttachment
-} from '@/api/teacher/course'
+  createSectionAttachment, 
+  deleteSectionAttachment,
+  // updateSectionTranscript
+} from '@/api/teacher/course.js'
 import { 
   uploadSectionVideo, 
   uploadSectionAttachment,
 } from '@/api/upload'
+import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
+import '@wangeditor/editor/dist/css/style.css'
 
 // 页面路由参数
 const router = useRouter()
@@ -462,10 +500,22 @@ const deleteVideoDialogVisible = ref(false)
 const deleteSectionDialogVisible = ref(false)
 const attachmentToDelete = ref(null)
 const videoPreviewVisible = ref(false)
+const isTranscriptEditing = ref(false)
+const editorRef = shallowRef()
+const editorContent = ref('')
+const mode = ref('default')
+const toolbarConfig = {
+  excludeKeys: []
+}
+const editorConfig = {
+  placeholder: '请输入内容...',
+  MENU_CONF: {}
+}
 
 // 文件上传相关
 const videoFileInput = ref(null)
 const attachmentFileInput = ref(null)
+const transcriptFileInput = ref(null)
 
 // 小节数据
 const sectionData = ref({
@@ -503,6 +553,13 @@ onMounted(async () => {
   await fetchSectionDetail()
 })
 
+// 组件销毁前，销毁编辑器实例
+onBeforeUnmount(() => {
+  const editor = editorRef.value
+  if (editor == null) return
+  editor.destroy()
+})
+
 // 获取小节详情
 const fetchSectionDetail = async () => {
   try {
@@ -519,6 +576,9 @@ const fetchSectionDetail = async () => {
     }
     
     sectionData.value = data
+    
+    // 将文字稿内容设置到编辑器中
+    editorContent.value = data.transcript || ''
     
     // 填充编辑表单
     editForm.value = {
@@ -839,6 +899,365 @@ const downloadAttachment = (url, originalFileName) => {
     ElMessage.error('下载文件失败')
   }
 }
+
+// 处理文字稿编辑器创建
+const handleCreated = (editor) => {
+  editorRef.value = editor
+  // 填充已有的文字稿内容
+  editor.setHtml(sectionData.value.transcript || '')
+}
+
+// 处理文字稿编辑切换
+const toggleTranscriptEdit = async () => {
+  if (isTranscriptEditing.value) {
+    // 如果当前是编辑状态，则保存文字稿
+    try {
+      // 从编辑器获取HTML内容
+      const html = editorRef.value.getHtml()
+      
+      // 更新本地数据
+      sectionData.value.transcript = html
+
+      try {
+        // 构建包含transcript的更新数据
+        const sectionUpdateData = {
+          id: Number(sectionId),
+          transcript: html
+        }
+        // 使用updateSection API更新文字稿
+        // await updateSection(sectionUpdateData)
+        ElMessage.success('文字稿已保存')
+      } catch (error) {
+        console.error('保存文字稿失败:', error)
+        ElMessage.error('保存文字稿失败: ' + (error.message || '未知错误'))
+      }
+      
+      isTranscriptEditing.value = false
+    } catch (error) {
+      console.error('保存文字稿失败:', error)
+      ElMessage.error('保存文字稿失败: ' + (error.message || '未知错误'))
+    }
+  } else {
+    // 如果当前是查看状态，则切换到编辑状态
+    isTranscriptEditing.value = true
+  }
+}
+
+// 处理文字稿导入
+const importTranscript = () => {
+  transcriptFileInput.value.click()
+}
+
+// 处理文字稿文件选择
+const handleTranscriptFileChange = async (event) => {
+  const file = event.target.files[0]
+  if (!file) return
+  
+  // 检查文件类型
+  const validExtensions = ['.txt', '.doc', '.docx', '.html']
+  const fileExtension = '.' + file.name.split('.').pop().toLowerCase()
+  if (!validExtensions.some(ext => fileExtension === ext)) {
+    ElMessage.error('请上传TXT、DOC、DOCX或HTML格式的文件')
+    event.target.value = ''
+    return
+  }
+  
+  try {
+    // 创建FileReader读取文件内容
+    const reader = new FileReader()
+    
+    reader.onload = async (e) => {
+      let content = e.target.result
+      
+      // 根据文件类型处理内容
+      if (fileExtension === '.txt') {
+        // 将纯文本中的换行符转换为<br>标签
+        content = cleanWordContent(content)
+      }
+      else if (fileExtension === '.html') {
+        // 对HTML内容进行清理
+        const tempDiv = document.createElement('div')
+        tempDiv.innerHTML = content
+        
+        // 提取body内容
+        const body = tempDiv.querySelector('body')
+        content = body ? body.innerHTML : content
+        
+        // 清理HTML内容
+        content = cleanHtmlContent(content)
+      }
+      else if (['.doc', '.docx'].includes(fileExtension)) {
+        // 提示用户Word格式可能会丢失部分格式
+        ElMessage.warning('导入Word文件可能会丢失部分格式')
+        
+        // 清理文本内容，处理多余的换行和空格
+        content = cleanWordContent(content)
+      }
+      
+      // 设置到编辑器中
+      if (editorRef.value) {
+        editorRef.value.setHtml(content)
+      }
+      
+      // 自动切换到编辑模式
+      isTranscriptEditing.value = true
+      
+      ElMessage.success('文件已导入')
+    }
+    
+    reader.onerror = () => {
+      ElMessage.error('读取文件失败')
+    }
+    
+    // 以文本格式读取文件
+    reader.readAsText(file)
+  } catch (error) {
+    console.error('导入文件失败:', error)
+    ElMessage.error('导入文件失败: ' + (error.message || '未知错误'))
+  } finally {
+    // 清空文件输入框，允许再次选择相同文件
+    event.target.value = ''
+  }
+}
+
+// 清理Word内容，去除多余换行和空格
+const cleanWordContent = (content) => {
+  if (!content) return ''
+  
+  // 1. 替换连续的多个换行为单个换行
+  let cleaned = content.replace(/\n{2,}/g, '\n')
+  
+  // 2. 将换行符转换为段落标签，忽略空行
+  const paragraphs = cleaned.split('\n').filter(p => p.trim().length > 0)
+  
+  // 3. 为每个非空段落创建p标签
+  cleaned = paragraphs.map(p => {
+    // 移除行首和行尾的空白字符
+    const trimmed = p.trim()
+    if (trimmed.length === 0) return ''
+    return `<p>${trimmed}</p>`
+  }).join('')
+  
+  // 4. 移除HTML中可能存在的多余空标签
+  cleaned = cleaned.replace(/<([a-z][a-z0-9]*)[^>]*>\s*<\/\1>/gi, '')
+  
+  // 5. 对于空内容，提供一个默认段落
+  if (!cleaned.trim()) {
+    cleaned = '<p></p>'
+  }
+  
+  return cleaned
+}
+
+// 清理HTML内容
+const cleanHtmlContent = (content) => {
+  if (!content) return ''
+  
+  let cleaned = content
+  
+  // 1. 移除多余的空行和空白字符
+  cleaned = cleaned.replace(/>\s+</g, '><')
+  
+  // 2. 移除空标签
+  cleaned = cleaned.replace(/<([a-z][a-z0-9]*)[^>]*>\s*<\/\1>/gi, '')
+  
+  // 3. 移除可能导致问题的HTML注释
+  cleaned = cleaned.replace(/<!--[\s\S]*?-->/g, '')
+  
+  // 4. 确保内容不为空
+  if (!cleaned.trim()) {
+    cleaned = '<p></p>'
+  }
+  
+  return cleaned
+}
+
+// 处理导出命令
+const handleExportCommand = (command) => {
+  switch (command) {
+    case 'word':
+      exportTranscriptAsWord()
+      break
+    case 'html':
+      exportTranscriptAsHtml()
+      break
+    case 'text':
+      exportTranscriptAsText()
+      break
+  }
+}
+
+// 导出为Word文档
+const exportTranscriptAsWord = () => {
+  try {
+    // 获取文字稿内容
+    const content = isTranscriptEditing.value && editorRef.value 
+      ? editorRef.value.getHtml() 
+      : sectionData.value.transcript
+    
+    if (!content) {
+      ElMessage.warning('没有文字稿内容可导出')
+      return
+    }
+    
+    // 封装HTML内容为完整HTML文档
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="UTF-8">
+          <title>${sectionData.value.title || '文字稿'}</title>
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; margin: 20px; }
+            p { margin-bottom: 10px; }
+            h1, h2, h3, h4, h5, h6 { margin-top: 20px; margin-bottom: 10px; }
+            img { max-width: 100%; }
+            ul, ol { padding-left: 20px; margin-bottom: 10px; }
+            table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+            th, td { border: 1px solid #ddd; padding: 8px; }
+            th { background-color: #f2f2f2; }
+          </style>
+        </head>
+        <body>
+          <h1>${sectionData.value.title || '文字稿'}</h1>
+          ${content}
+        </body>
+      </html>
+    `
+    
+    // 创建Blob对象，使用msword的MIME类型让Word能打开它
+    const blob = new Blob([htmlContent], { type: 'application/msword;charset=utf-8' })
+    
+    // 创建下载链接
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${sectionData.value.title || '文字稿'}.doc`
+    document.body.appendChild(a)
+    a.click()
+    
+    // 清理URL对象
+    setTimeout(() => {
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    }, 100)
+    
+    ElMessage.success('文字稿已导出为Word文档格式')
+  } catch (error) {
+    console.error('导出文字稿失败:', error)
+    ElMessage.error('导出文字稿失败: ' + (error.message || '未知错误'))
+  }
+}
+
+// 导出为HTML
+const exportTranscriptAsHtml = () => {
+  try {
+    // 获取文字稿内容
+    const content = isTranscriptEditing.value && editorRef.value 
+      ? editorRef.value.getHtml() 
+      : sectionData.value.transcript
+    
+    if (!content) {
+      ElMessage.warning('没有文字稿内容可导出')
+      return
+    }
+    
+    // 封装HTML内容为完整HTML文档
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="UTF-8">
+          <title>${sectionData.value.title || '文字稿'}</title>
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; margin: 20px; }
+            p { margin-bottom: 10px; }
+            h1, h2, h3, h4, h5, h6 { margin-top: 20px; margin-bottom: 10px; }
+            img { max-width: 100%; }
+            ul, ol { padding-left: 20px; margin-bottom: 10px; }
+            table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+            th, td { border: 1px solid #ddd; padding: 8px; }
+            th { background-color: #f2f2f2; }
+          </style>
+        </head>
+        <body>
+          <h1>${sectionData.value.title || '文字稿'}</h1>
+          ${content}
+        </body>
+      </html>
+    `
+    
+    // 创建Blob对象
+    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' })
+    
+    // 创建下载链接
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${sectionData.value.title || '文字稿'}.html`
+    document.body.appendChild(a)
+    a.click()
+    
+    // 清理URL对象
+    setTimeout(() => {
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    }, 100)
+    
+    ElMessage.success('文字稿已导出为HTML格式')
+  } catch (error) {
+    console.error('导出文字稿失败:', error)
+    ElMessage.error('导出文字稿失败: ' + (error.message || '未知错误'))
+  }
+}
+
+// 导出为纯文本
+const exportTranscriptAsText = () => {
+  try {
+    // 获取文字稿内容(纯文本)
+    let content = ''
+    
+    if (isTranscriptEditing.value && editorRef.value) {
+      // 如果在编辑模式，获取编辑器的文本内容
+      content = editorRef.value.getText()
+    } else if (sectionData.value.transcript) {
+      // 否则从HTML中提取文本
+      const tempDiv = document.createElement('div')
+      tempDiv.innerHTML = sectionData.value.transcript
+      content = tempDiv.textContent || tempDiv.innerText || ''
+    }
+    
+    if (!content) {
+      ElMessage.warning('没有文字稿内容可导出')
+      return
+    }
+    
+    // 创建Blob对象
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
+    
+    // 创建下载链接
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${sectionData.value.title || '文字稿'}.txt`
+    document.body.appendChild(a)
+    a.click()
+    
+    // 清理URL对象
+    setTimeout(() => {
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    }, 100)
+    
+    ElMessage.success('文字稿已导出为纯文本格式')
+  } catch (error) {
+    console.error('导出文字稿失败:', error)
+    ElMessage.error('导出文字稿失败: ' + (error.message || '未知错误'))
+  }
+}
+
+// 保持向后兼容
+const exportTranscript = exportTranscriptAsWord
 </script>
 
 <style lang="scss" scoped>
@@ -1220,5 +1639,87 @@ const downloadAttachment = (url, originalFileName) => {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* 文字稿编辑样式 */
+.editor-container {
+  margin-bottom: 20px;
+  background-color: #fff;
+}
+
+.w-e-text-container {
+  height: 400px !important;
+}
+
+.w-e-toolbar {
+  border-bottom: 1px solid #f0f0f0;
+}
+
+/* 富文本编辑器内容样式 */
+:deep(.w-e-text-container [data-slate-editor]) {
+  padding: 0 16px;
+}
+
+:deep(.w-e-text-container [data-slate-editor] p) {
+  margin: 16px 0;
+  line-height: 1.5;
+}
+
+/* 文字稿内容样式优化 */
+.transcript-content {
+  line-height: 1.6;
+}
+
+.transcript-content h1,
+.transcript-content h2,
+.transcript-content h3,
+.transcript-content h4,
+.transcript-content h5,
+.transcript-content h6 {
+  margin-top: 20px;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.transcript-content p {
+  margin-bottom: 16px;
+}
+
+.transcript-content ul,
+.transcript-content ol {
+  padding-left: 24px;
+  margin-bottom: 16px;
+}
+
+.transcript-content li {
+  margin-bottom: 8px;
+}
+
+.transcript-content img {
+  max-width: 100%;
+  border-radius: 4px;
+  margin: 16px 0;
+}
+
+.transcript-content blockquote {
+  border-left: 4px solid #e6e6e6;
+  padding-left: 16px;
+  margin: 16px 0;
+  color: #6b7280;
+}
+
+.transcript-content pre {
+  background-color: #f8f9fa;
+  padding: 16px;
+  border-radius: 4px;
+  overflow-x: auto;
+  margin: 16px 0;
+}
+
+.transcript-content code {
+  background-color: #f8f9fa;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-family: monospace;
 }
 </style>

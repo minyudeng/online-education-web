@@ -73,6 +73,7 @@
                 :key="treeKey"
                 node-key="id"
                 show-checkbox
+                check-strictly
                 default-expand-all
                 highlight-current
                 :props="{
