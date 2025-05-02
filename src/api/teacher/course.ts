@@ -93,17 +93,6 @@ export const removeSection = (sectionId: number) => {
   return request.delete<boolean>(`/course/section/${sectionId}`)
 }
 
-// 上传小节视频
-export const uploadSectionVideo = (sectionId: number, file: File) => {
-  const formData = new FormData()
-  formData.append('file', file)
-  return request.post<string>(`/course/section/${sectionId}/video`, formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data'
-    }
-  })
-}
-
 // 创建小节附件
 export const createSectionAttachment = (attachment: SectionAttachment) => {
   return request.post<SectionAttachment>('/course/attachment', attachment)
