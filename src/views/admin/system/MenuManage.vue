@@ -15,32 +15,21 @@
         border
         default-expand-all
         :tree-props="{ children: 'children' }"
+        class="menu-table"
       >
-        <el-table-column prop="id" label="id" width="50" />
-        <el-table-column prop="menuName" label="菜单名称" width="100" />
-        <el-table-column label="父级菜单" width="100">
+        <el-table-column prop="id" label="ID" min-width="70" align="center" />
+        <el-table-column prop="menuName" label="菜单名称" min-width="180" />
+        <el-table-column prop="type" label="菜单类型" width="100">
           <template #default="scope">
-            <span>{{ getParentMenuName(scope.row) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="icon" label="图标" width="100">
-          <template #default="scope">
-            <el-icon v-if="scope.row.icon">
-              <component :is="scope.row.icon"></component>
-            </el-icon>
-            <span v-else>-</span>
+            <el-tag v-if="scope.row.type === 'M'" type="info">目录</el-tag>
+            <el-tag v-else-if="scope.row.type === 'C'" type="success">菜单</el-tag>
+            <el-tag v-else-if="scope.row.type === 'F'" type="warning">按钮</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="path" label="路由地址" />
         <el-table-column prop="perms" label="权限标识" />
-        <el-table-column prop="type" label="菜单类型" width="100">
-          <template #default="scope">
-            <el-tag v-if="scope.row.type === 'M'">目录</el-tag>
-            <el-tag type="success" v-else-if="scope.row.type === 'C'">菜单</el-tag>
-            <el-tag type="warning" v-else-if="scope.row.type === 'F'">按钮</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="100">
+        <el-table-column prop="orderNum" label="排序" width="80" align="center" />
+        <el-table-column prop="status" label="状态" width="100" align="center">
           <template #default="scope">
             <el-switch
               v-model="scope.row.status"
@@ -50,7 +39,7 @@
             />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180">
+        <el-table-column label="操作" width="220">
           <template #default="scope">
             <el-button-group>
               <el-button type="primary" link @click="handleEdit(scope.row)">
@@ -100,15 +89,6 @@
         <el-form-item label="菜单名称" prop="menuName">
           <el-input v-model="form.menuName" placeholder="请输入菜单名称" />
         </el-form-item>
-        <el-form-item label="菜单图标" prop="icon" v-if="form.type !== 'F'">
-          <el-input v-model="form.icon" placeholder="请选择图标">
-            <template #append>
-              <el-button @click="showIconPicker = true">
-                <el-icon><View /></el-icon>
-              </el-button>
-            </template>
-          </el-input>
-        </el-form-item>
         <el-form-item label="路由地址" prop="path" v-if="form.type !== 'F'">
           <el-input v-model="form.path" placeholder="请输入路由地址" />
         </el-form-item>
@@ -138,7 +118,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Edit, Plus, Delete, View } from '@element-plus/icons-vue'
+import { Edit, Plus, Delete } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { getMenuList, addMenu, updateMenu, deleteMenu, toggleMenuStatus } from '@/api/admin/menu'
 
@@ -150,14 +130,12 @@ const dialogVisible = ref(false)
 const dialogTitle = ref('')
 const formRef = ref<FormInstance>()
 const isEdit = ref(false)
-const showIconPicker = ref(false)
 
 // 菜单表单
 const form = reactive({
   id: 0,
   parentId: 0,
   menuName: '',
-  icon: '',
   path: '',
   perms: '',
   type: 'M',
@@ -272,10 +250,11 @@ const submitForm = async () => {
           ElMessage.success('新增成功')
         }
         dialogVisible.value = false
-        fetchMenuList()
       } catch (error) {
         console.error('保存菜单失败', error)
         ElMessage.error('保存菜单失败')
+      } finally {
+        await fetchMenuList()
       }
     }
   })
@@ -290,7 +269,6 @@ const resetForm = () => {
     id: 0,
     parentId: 0,
     menuName: '',
-    icon: '',
     path: '',
     perms: '',
     type: 'M',
@@ -339,5 +317,56 @@ onMounted(() => {
 
 .menu-manage {
   padding: 20px;
+}
+
+/* 添加菜单树样式 */
+:deep(.el-table__row) {
+  font-size: 14px;
+}
+
+:deep(.el-table__row .cell) {
+  display: flex;
+  align-items: center;
+}
+
+/* 调整展开图标样式 */
+:deep(.el-table__expand-icon) {
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+}
+
+:deep(.el-table .cell.el-tooltip) {
+  min-width: 50px !important;
+}
+
+.ml-2 {
+  margin-left: 8px;
+}
+
+/* 不同级别的菜单样式 - 使用不同颜色 */
+:deep(.el-table__row--level-0) {
+  font-weight: bold;
+  background-color: #F0F9FF; /* 浅蓝色背景 */
+}
+
+:deep(.el-table__row--level-1) {
+  font-weight: normal;
+  background-color: #F5FFF0; /* 浅绿色背景 */
+}
+
+:deep(.el-table__row--level-2) {
+  font-size: 13px;
+  background-color: #FFF9F0; /* 浅橙色背景 */
+}
+
+/* 确保ID列能完整显示 */
+:deep(.el-table__row .el-table__indent) {
+  padding-left: 0;
+}
+
+:deep(.el-table__row .el-table__placeholder) {
+  width: 0;
+  display: none;
 }
 </style>

@@ -70,19 +70,23 @@
               <el-tree
                 ref="menuTreeRef"
                 :data="menuTree"
-                :key="selectedRoleId"
+                :key="treeKey"
                 node-key="id"
                 show-checkbox
                 default-expand-all
+                highlight-current
                 :props="{
                   label: 'menuName',
                   children: 'children'
                 }"
                 :default-checked-keys="selectedMenuIds"
+                class="menu-tree"
               >
                 <template #default="{ node, data }">
                   <div class="menu-tree-node">
-                    <span>{{ data.menuName }}</span>
+                    <span class="menu-name" :class="{'is-folder': data.type === 'M', 'is-leaf': data.type === 'F'}">
+                      {{ data.menuName }}
+                    </span>
                     <span class="menu-info">
                       <template v-if="data.type">
                         <el-tag v-if="data.type === 'M'" size="small">目录</el-tag>
@@ -117,6 +121,9 @@ const selectedMenuIds = ref([])
 const menuTreeRef = ref()
 const menuLoading = ref(false)
 
+// 添加treeKey变量，用于强制刷新树
+const treeKey = ref(0)
+
 // 获取角色列表
 const fetchRoleList = async () => {
   try {
@@ -135,7 +142,8 @@ const fetchMenuTree = async () => {
   try {
     const data = await getMenuList()
     if (data) {
-      menuTree.value = buildMenuTree(data)
+      // 直接使用后端返回的树形结构，不再手动构建
+      menuTree.value = data
     }
   } catch (error) {
     console.error('获取菜单列表失败', error)
@@ -173,6 +181,8 @@ const fetchRoleMenuIds = async (roleId) => {
 // 角色变更处理
 const handleRoleChange = (roleId) => {
   fetchRoleMenuIds(roleId)
+  // 切换角色时，强制刷新树
+  treeKey.value += 1
 }
 
 // 重置选择
@@ -203,38 +213,6 @@ const saveRoleMenus = async () => {
     console.error('保存角色菜单失败', error)
     ElMessage.error('保存角色菜单失败')
   }
-}
-
-// 构建菜单树
-const buildMenuTree = (menuList) => {
-  // 复制一份数据，避免修改原始数据
-  const menus = JSON.parse(JSON.stringify(menuList))
-  
-  // 定义结果集
-  const result = []
-  
-  // 定义临时映射表
-  const map = {}
-  
-  // 以id为键，构建映射关系
-  menus.forEach(menu => {
-    map[menu.id] = menu
-    menu.children = []
-  })
-  
-  // 构建树形结构
-  menus.forEach(menu => {
-    const parent = map[menu.parentId]
-    if (parent) {
-      // 有父级，作为父级的子节点
-      parent.children.push(menu)
-    } else {
-      // 无父级或父级为0，作为根节点
-      result.push(menu)
-    }
-  })
-  
-  return result
 }
 
 // 初始化
@@ -281,6 +259,20 @@ fetchMenuTree()
   justify-content: space-between;
   width: 100%;
   align-items: center;
+  padding: 2px 0;
+}
+
+/* 删除不同层级的菜单项颜色样式 */
+
+:deep(.el-tree-node__content:hover) {
+  background-color: #E6F7FF !important;
+}
+
+/* 树结构样式优化 */
+:deep(.el-tree-node__content) {
+  height: 36px;
+  border-radius: 4px;
+  margin: 2px 0;
 }
 
 .menu-info {
@@ -299,5 +291,25 @@ fetchMenuTree()
   justify-content: center;
   align-items: center;
   height: 300px;
+}
+
+.menu-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-folder {
+  font-weight: 600;
+  color: #303133;
+}
+
+.is-leaf {
+  color: #606266;
+}
+
+.menu-tree {
+  margin-top: 10px;
 }
 </style>
