@@ -925,7 +925,7 @@ const toggleTranscriptEdit = async () => {
           transcript: html
         }
         // 使用updateSection API更新文字稿
-        // await updateSection(sectionUpdateData)
+        await updateSection(sectionUpdateData)
         ElMessage.success('文字稿已保存')
       } catch (error) {
         console.error('保存文字稿失败:', error)
