@@ -1,3 +1,10 @@
+export enum courseStatusEnum{
+    DRAFT= 0,
+    PENDING_REVIEW = 1,
+    PUBLISHED = 2,
+    OFFLINE = 3,
+}
+
 export interface createCourse {
     title: string
     description: string
@@ -10,17 +17,17 @@ export interface createCourse {
 
 export interface CourseDetails {
     id: number
-    title: string
-    description: string
-    coverUrl: string
-    price: number
-    status: number
-    teacherId: number
-    teacherName: string
-    categoryId: number
-    learningCount: number
-    duration: number
-    level: number
+    title?: string
+    description?: string
+    coverUrl?: string
+    price?: number
+    status?: number
+    teacherId?: number
+    teacherName?: string
+    categoryId?: number
+    learningCount?: number
+    duration?: number
+    level?: number
 }
 
 export interface CoursePageVO {

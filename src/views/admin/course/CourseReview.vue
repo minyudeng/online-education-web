@@ -29,7 +29,7 @@
         style="width: 100%"
       >
         <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="title" label="课程名称" min-width="200">
+        <el-table-column prop="title" label="课程名称" min-width="150">
           <template #default="{ row }">
             <div class="course-info-cell">
               <el-image 
@@ -54,7 +54,7 @@
             {{ formatDateTime(row.createTime) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" width="180">
+        <el-table-column label="操作" fixed="right" width="200">
           <template #default="{ row }">
             <el-button 
               type="primary" 
@@ -94,39 +94,48 @@
       </div>
     </el-card>
 
-    <!-- 驳回原因弹窗 -->
-    <el-dialog v-model="rejectDialogVisible" title="驳回原因" width="500px">
-      <el-form :model="rejectForm" label-width="80px">
-        <el-form-item label="驳回原因">
-          <el-input 
-            v-model="rejectForm.reason" 
-            type="textarea" 
-            :rows="4"
-            placeholder="请输入驳回原因，将通知教师进行修改"
-          ></el-input>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="rejectDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="confirmReject">
-            确认驳回
-          </el-button>
-        </span>
-      </template>
-    </el-dialog>
-
     <!-- 预览课程详情弹窗 -->
     <el-dialog v-model="previewDialogVisible" title="课程详情预览" fullscreen>
       <div v-if="currentCourse" class="course-preview">
         <div class="course-header">
-          <h1>{{ currentCourse.title }}</h1>
-          <div class="course-meta">
-            <span>教师: {{ currentCourse.teacherName }}</span>
-            <span>分类: {{ currentCourse.categoryName }}</span>
-            <span>价格: {{ currentCourse.price ? `¥${currentCourse.price.toFixed(2)}` : '免费' }}</span>
+          <div class="course-header-main">
+            <div class="course-cover">
+              <el-image 
+                :src="currentCourse.coverImage" 
+                fit="cover"
+                style="width: 240px; height: 135px; border-radius: 8px;"
+                :preview-src-list="[currentCourse.coverImage]"
+              />
+            </div>
+            <div class="course-info">
+              <h1>{{ currentCourse.title }}</h1>
+              <div class="course-meta">
+                <div class="meta-item">
+                  <el-icon><Calendar /></el-icon>
+                  <span>最后更新: {{ formatDateTime(currentCourse.lastUpdated) }}</span>
+                </div>
+                <div class="meta-item">
+                  <el-icon><User /></el-icon>
+                  <span>学习人数: {{ currentCourse.studentCount || 0 }}</span>
+                </div>
+                <div class="meta-item">
+                  <el-icon><PriceTag /></el-icon>
+                  <span>价格: {{ currentCourse.price ? `¥${currentCourse.price.toFixed(2)}` : '免费' }}</span>
+                </div>
+                <div class="meta-item">
+                  <el-icon><Odometer /></el-icon>
+                  <span>难度: {{ formatLevel(currentCourse.level) }}</span>
+                </div>
+                <div class="meta-item">
+                  <el-icon><VideoPlay /></el-icon>
+                  <span>状态: {{ formatStatus(currentCourse.status) }}</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+        
+        <el-divider content-position="left">课程详情</el-divider>
         
         <div class="course-content">
           <div class="course-description">
@@ -140,13 +149,21 @@
               <el-collapse-item 
                 v-for="chapter in currentCourse.chapters" 
                 :key="chapter.id"
-                :title="`第${chapter.displayOrder}章: ${chapter.title}`"
+                :title="`${chapter.title}`"
               >
                 <div v-for="section in chapter.sections" :key="section.id" class="course-section">
                   <div class="section-title">
-                    <span>{{ section.title }}</span>
-                    <span class="section-duration">{{ formatDuration(section.duration) }}</span>
-                    <el-tag v-if="section.isFree" type="success" size="small">免费试看</el-tag>
+                    <div class="section-info">
+                      <el-icon><Document /></el-icon>
+                      <span>{{ section.title }}</span>
+                    </div>
+                    <div class="section-meta">
+                      <span class="section-duration">{{ formatDuration(section.duration) }}</span>
+                      <el-tag v-if="section.free" type="success" size="small">免费试看</el-tag>
+                      <el-tag v-else type="info" size="small">
+                        {{ formatResourceType(section.resourceType) }}
+                      </el-tag>
+                    </div>
                   </div>
                 </div>
               </el-collapse-item>
@@ -157,10 +174,10 @@
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="previewDialogVisible = false">关闭</el-button>
-          <el-button type="success" @click="handleApprove(currentCourse)">
+          <el-button type="success" @click="handlePreviewApprove">
             通过审核
           </el-button>
-          <el-button type="danger" @click="openRejectDialog(currentCourse)">
+          <el-button type="danger" @click="handlePreviewReject">
             驳回课程
           </el-button>
         </span>
@@ -172,10 +189,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import { Search, Calendar, User, PriceTag, Odometer, VideoPlay, Document } from '@element-plus/icons-vue'
+import { getCourseData, getCourseList, updateCourse } from "@/api/course"
+import { courseStatusEnum } from "@/types/course"
 
 interface Course {
-  id: number | string;
+  id: number;
   title: string;
   coverUrl: string;
   teacherName: string;
@@ -186,6 +205,33 @@ interface Course {
   chapters?: any[];
 }
 
+interface CourseChapter {
+  id: number;
+  title: string;
+  sections: CourseSection[];
+}
+
+interface CourseSection {
+  id: number;
+  title: string;
+  duration: number;
+  resourceType: number;
+  free: boolean;
+}
+
+interface ApiCourseDetails {
+  id: number;
+  title: string;
+  description: string;
+  status: number;
+  studentCount: number;
+  price: number;
+  level: number;
+  lastUpdated: string;
+  coverImage: string;
+  chapters: CourseChapter[];
+}
+
 // 数据定义
 const loading = ref(false)
 const courseList = ref<Course[]>([])
@@ -194,16 +240,9 @@ const pageSize = ref(10)
 const total = ref(0)
 const searchKeyword = ref('')
 
-// 驳回相关
-const rejectDialogVisible = ref(false)
-const rejectForm = ref({
-  courseId: null as number | string | null,
-  reason: ''
-})
-
 // 预览相关
 const previewDialogVisible = ref(false)
-const currentCourse = ref<Course | null>(null)
+const currentCourse = ref<ApiCourseDetails | null>(null)
 
 // 初始化
 onMounted(() => {
@@ -214,18 +253,15 @@ onMounted(() => {
 const loadData = async () => {
   loading.value = true
   try {
-    const res = await pagePendingReviewCourses({
+    const res = await getCourseList({
       current: currentPage.value,
       size: pageSize.value,
-      keyword: searchKeyword.value
+      keyword: searchKeyword.value,
+      status: courseStatusEnum.PENDING_REVIEW,
     })
-    
-    if (res.code === 0) {
-      courseList.value = res.data.records
-      total.value = res.data.total
-    } else {
-      ElMessage.error(res.message || '获取数据失败')
-    }
+
+    courseList.value = res.list
+    total.value = res.total
   } catch (error) {
     console.error('加载课程数据失败', error)
     ElMessage.error('加载数据失败，请稍后重试')
@@ -237,12 +273,12 @@ const loadData = async () => {
 // 预览课程
 const handlePreview = async (course: Course) => {
   try {
-    const res = await getCourseDetail(course.id)
-    if (res.code === 0) {
-      currentCourse.value = res.data
+    const res = await getCourseData(course.id)
+    if (res) {
+      currentCourse.value = res
       previewDialogVisible.value = true
     } else {
-      ElMessage.error(res.message || '获取课程详情失败')
+      ElMessage.error('获取课程详情失败')
     }
   } catch (error) {
     console.error('获取课程详情失败', error)
@@ -263,22 +299,11 @@ const handleApprove = (course: Course) => {
   )
     .then(async () => {
       try {
-        const res = await reviewCourse({
+        await updateCourse({
           id: course.id,
-          result: 1
+          status: courseStatusEnum.PUBLISHED
         })
-        
-        if (res.code === 0) {
-          ElMessage.success('审核通过成功')
-          loadData()
-          
-          // 如果弹窗开着就关闭
-          if (previewDialogVisible.value) {
-            previewDialogVisible.value = false
-          }
-        } else {
-          ElMessage.error(res.message || '操作失败')
-        }
+        ElMessage.success('操作成功')
       } catch (error) {
         console.error('审核操作失败', error)
         ElMessage.error('操作失败，请稍后重试')
@@ -286,53 +311,46 @@ const handleApprove = (course: Course) => {
     })
     .catch(() => {
       // 用户取消了操作
+    }).finally(() => {
+      loadData()
+      if (previewDialogVisible.value) {
+        previewDialogVisible.value = false
+      }
     })
-}
-
-// 打开驳回对话框
-const openRejectDialog = (course: Course) => {
-  rejectForm.value = {
-    courseId: course.id,
-    reason: ''
-  }
-  rejectDialogVisible.value = true
-  
-  // 如果预览窗口是打开的，就关闭它
-  if (previewDialogVisible.value) {
-    previewDialogVisible.value = false
-  }
 }
 
 // 直接点击驳回按钮
 const handleReject = (course: Course) => {
-  openRejectDialog(course)
-}
-
-// 确认驳回
-const confirmReject = async () => {
-  if (!rejectForm.value.reason) {
-    ElMessage.warning('请输入驳回原因')
-    return
-  }
-  
-  try {
-    const res = await reviewCourse({
-      id: rejectForm.value.courseId!,
-      result: 2,
-      comment: rejectForm.value.reason
-    })
-    
-    if (res.code === 0) {
-      ElMessage.success('课程已驳回')
-      rejectDialogVisible.value = false
-      loadData()
-    } else {
-      ElMessage.error(res.message || '操作失败')
+  ElMessageBox.confirm(
+    `确定要驳回"${course.title}"的审核吗？`,
+    '驳回确认',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
     }
-  } catch (error) {
-    console.error('驳回操作失败', error)
-    ElMessage.error('操作失败，请稍后重试')
-  }
+  )
+    .then(async () => {
+      try {
+        await updateCourse({
+          id: course.id,
+          status: courseStatusEnum.DRAFT
+        })
+        ElMessage.success('课程已驳回')
+      } catch (error) {
+        console.error('驳回操作失败', error)
+        ElMessage.error('操作失败，请稍后重试')
+      }
+    })
+    .catch(() => {
+      // 用户取消了操作
+    })
+    .finally(() => {
+      loadData()
+      if (previewDialogVisible.value) {
+        previewDialogVisible.value = false
+      }
+    })
 }
 
 // 分页处理
@@ -358,6 +376,57 @@ const formatDuration = (seconds: number) => {
   if (!seconds) return '0分钟'
   const minutes = Math.floor(seconds / 60)
   return `${minutes}分钟`
+}
+
+// 格式化难度级别
+const formatLevel = (level: number) => {
+  const levelMap: Record<number, string> = {
+    1: '入门',
+    2: '初级',
+    3: '中级',
+    4: '高级'
+  }
+  return levelMap[level] || '未知'
+}
+
+// 格式化课程状态
+const formatStatus = (status: number) => {
+  const statusMap: Record<number, string> = {
+    0: '草稿',
+    1: '待审核',
+    2: '已发布',
+    3: '已下架'
+  }
+  return statusMap[status] || '未知'
+}
+
+// 格式化资源类型
+const formatResourceType = (type: number) => {
+  const typeMap: Record<number, string> = {
+    1: '视频',
+    2: '文档',
+    3: '音频'
+  }
+  return typeMap[type] || '其他'
+}
+
+// 预览课程详情弹窗中的按钮处理
+const handlePreviewApprove = () => {
+  if (currentCourse.value && courseList.value.length > 0) {
+    const course = courseList.value.find(c => c.id === currentCourse.value?.id)
+    if (course) {
+      handleApprove(course)
+    }
+  }
+}
+
+const handlePreviewReject = () => {
+  if (currentCourse.value && courseList.value.length > 0) {
+    const course = courseList.value.find(c => c.id === currentCourse.value?.id)
+    if (course) {
+      handleReject(course)
+    }
+  }
 }
 </script>
 
@@ -397,27 +466,45 @@ const formatDuration = (seconds: number) => {
   padding-bottom: 20px;
 }
 
-.course-meta {
+.course-header-main {
   display: flex;
   gap: 20px;
+}
+
+.course-info {
+  flex: 1;
+}
+
+.course-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: #666;
-  margin-top: 10px;
 }
 
 .course-content {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 30px;
+  margin-top: 20px;
 }
 
 .course-description, .course-chapters {
   padding: 20px;
   background-color: #f9f9f9;
-  border-radius: 5px;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
 }
 
 .course-section {
-  padding: 10px;
+  padding: 12px;
   border-bottom: 1px solid #eee;
 }
 
@@ -428,8 +515,33 @@ const formatDuration = (seconds: number) => {
   gap: 10px;
 }
 
+.section-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .section-duration {
   color: #666;
   font-size: 0.9em;
+}
+
+h1 {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+
+h3 {
+  font-weight: 600;
+  margin-bottom: 16px;
+  color: #333;
+  border-left: 4px solid #409EFF;
+  padding-left: 10px;
 }
 </style> 

@@ -603,6 +603,7 @@ import {
   updateCourse
 } from "@/api/course.ts";
 import { ElMessageBox, ElMessage } from 'element-plus'
+import {courseStatusEnum} from "@/types/course.js";
 
 // 组件挂载和生命周期
 const router = useRouter()
@@ -960,9 +961,10 @@ const takeCoursesOffline = () => {
     }
   ).then(async () => {
     try {
-      // TODO: 调用下架API
-      // await offlineCourse(courseData.value.id);
-      courseData.value.status = 3; // 更新为已下架状态
+      await updateCourse({
+        id: courseData.value.id,
+        status:courseStatusEnum.OFFLINE
+      });
       ElMessage.success('课程已下架');
     } catch (error) {
       console.error('下架课程失败:', error);
@@ -970,6 +972,9 @@ const takeCoursesOffline = () => {
     }
   }).catch(() => {
     // 用户取消操作
+  }).finally(()=>{
+    // 重新获取数据
+    fetchCourseData()
   });
 }
 
