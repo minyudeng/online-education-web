@@ -51,6 +51,12 @@ const router = createRouter({
           name: 'roleMenuManage',
           component: () => import('../views/admin/system/RoleMenuManage.vue'),
           meta: { title: '角色菜单管理' }
+        },
+        {
+          path: 'course/review',
+          name: 'courseReview',
+          component: () => import('../views/admin/course/CourseReview.vue'),
+          meta: { title: '课程审核' }
         }
       ]
     },

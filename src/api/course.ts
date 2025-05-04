@@ -1,5 +1,5 @@
-import request from '@/utils/request'
-import type {createCourse, CourseDetails, CoursePageVO, CourseChapter, CourseSection, CourseSectionDetails, SectionAttachment} from "@/types/course"
+import request from '@/utils/request.ts'
+import type {createCourse, CourseDetails, CoursePageVO, CourseChapter, CourseSection, CourseSectionDetails, SectionAttachment} from "@/types/course.ts"
 
 // 创建课程
 export const createCourseApi = (course: createCourse) => {
@@ -16,10 +16,24 @@ export const getCourseList = (params: {
   status?: number;
 }) => {
   return request.get<{
-    records: CoursePageVO[];
+    list: CoursePageVO[];
     total: number;
+    pageNum: number;
+    pageSize: number;
     size: number;
-    current: number;
+    startRow: number;
+    endRow: number;
+    pages: number;
+    prePage: number;
+    nextPage: number;
+    isFirstPage: boolean;
+    isLastPage: boolean;
+    hasPreviousPage: boolean;
+    hasNextPage: boolean;
+    navigatePages: number;
+    navigatepageNums: number[];
+    navigateFirstPage: number;
+    navigateLastPage: number;
   }>('/course/list', params)
 }
 

@@ -474,7 +474,7 @@ import {
   createSectionAttachment, 
   deleteSectionAttachment,
   // updateSectionTranscript
-} from '@/api/teacher/course.js'
+} from '@/api/course.ts'
 import { 
   uploadSectionVideo, 
   uploadSectionAttachment,

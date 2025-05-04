@@ -162,7 +162,7 @@
 </template>
 
 <script setup lang="ts">
-import {ref, computed, onMounted} from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
   Award,
@@ -180,7 +180,7 @@ import {
 } from 'lucide-vue-next'
 import NewCourseModal from '@/components/teacher/NewCourseModal.vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import { getCourseList, deleteCourse as deleteCourseFn } from '@/api/teacher/course'
+import { getCourseList, deleteCourse as deleteCourseFn } from '@/api/course'
 import type { CoursePageVO } from '@/types/course'
 
 const router = useRouter()
@@ -214,8 +214,9 @@ const fetchCourses = async () => {
       status: statusFilter.value === 'all' ? undefined : parseInt(statusFilter.value)
     })
     
-    coursesData.value = response.records
-    pagination.value.total = response.total
+    // 适配 PageHelper 返回的数据结构
+    coursesData.value = response.list || []
+    pagination.value.total = response.total || 0
   } catch (error) {
     ElMessage.error(typeof error === 'object' && error !== null && 'message' in error 
       ? error.message as string 

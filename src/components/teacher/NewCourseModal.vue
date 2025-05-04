@@ -85,7 +85,7 @@
 import { ref, reactive } from 'vue';
 import { X as XIcon, UploadCloud as UploadCloudIcon } from 'lucide-vue-next';
 import {FileBizType, uploadFile} from '@/api/upload';
-import { createCourseApi } from '@/api/teacher/course';
+import { createCourseApi } from '@/api/course.ts';
 import { ElMessage } from 'element-plus';
 import type { createCourse } from '@/types/course';
 

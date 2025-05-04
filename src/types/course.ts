@@ -30,10 +30,17 @@ export interface CoursePageVO {
     coverUrl: string
     price: number
     status: number
+    teacherId?: number
     teacherName: string
+    categoryId?: number
     categoryName: string
     learningCount: number
+    duration?: number
+    level?: number
+    avgRating?: number
+    reviewCount?: number
     createTime: string
+    updateTime?: string
 }
 // 课程章节
 export interface CourseChapter{

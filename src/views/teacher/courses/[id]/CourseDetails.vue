@@ -601,7 +601,7 @@ import {
   removeSection,
   updateChapter,
   updateCourse
-} from "@/api/teacher/course.js";
+} from "@/api/course.ts";
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 // 组件挂载和生命周期

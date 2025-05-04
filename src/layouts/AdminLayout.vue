@@ -135,6 +135,11 @@ const menuItems = ref([
         icon: Menu 
       }
     ]
+  },
+  {
+    title: '课程审核',
+    index: '/admin/course/review',
+    icon: Fold
   }
 ])
 
