@@ -93,7 +93,6 @@ const menuItems = ref([
   { key: 'courses', label: '课程管理', icon: BookIcon },
   { key: 'students', label: '学生管理', icon: UsersIcon },
   { key: 'assignments', label: '作业管理', icon: ClipboardIcon },
-  { key: 'messages', label: '消息中心', icon: MessageCircleIcon },
 ]);
 const route = useRoute()
 const isCollapse = ref(false)
