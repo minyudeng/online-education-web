@@ -596,8 +596,7 @@ import {
   createChapter,
   createSection,
   getCourseData,
-  publishCourse,
-  removeChapter, 
+  removeChapter,
   removeSection,
   updateChapter,
   updateCourse
@@ -937,8 +936,13 @@ const applyForPublish = () => {
     }
   ).then(async () => {
     try {
-      await publishCourse(courseData.value.id);
-      courseData.value.status = 1;
+      await updateCourse({
+        id: courseData.value.id,
+        status:courseStatusEnum.PENDING_REVIEW
+      }).finally(async () => {
+        // 重新获取数据
+        await fetchCourseData()
+      })
       ElMessage.success('课程已提交审核');
     } catch (error) {
       console.error('申请发布失败:', error);

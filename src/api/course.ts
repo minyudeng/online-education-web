@@ -1,6 +1,5 @@
 import request from '@/utils/request.ts'
 import type {createCourse, CourseDetails, CoursePageVO, CourseChapter, CourseSection, CourseSectionDetails, SectionAttachment} from "@/types/course.ts"
-import Course from "@/views/user/Profile/Course.vue";
 
 // 创建课程
 export const createCourseApi = (course: createCourse) => {
@@ -46,11 +45,6 @@ export const updateCourse = (course: CourseDetails) => {
 // 删除课程
 export const deleteCourse = (id: number) => {
   return request.delete<boolean>(`/course/${id}`)
-}
-
-// 发布课程
-export const publishCourse = (id: number) => {
-  return request.put<boolean>(`/course/${id}/publish`)
 }
 
 // 获取课程数据

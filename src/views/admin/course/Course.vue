@@ -3,8 +3,16 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <h2>课程审核管理</h2>
-          <div class="search-box">
+          <h2>课程管理</h2>
+          <div class="filter-box">
+            <el-select v-model="selectedStatus" placeholder="课程状态" clearable @change="loadData">
+              <el-option
+                v-for="item in statusOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
             <el-input
               v-model="searchKeyword"
               placeholder="搜索课程名称"
@@ -49,6 +57,13 @@
             {{ row.price ? `¥${row.price.toFixed(2)}` : '免费' }}
           </template>
         </el-table-column>
+        <el-table-column prop="status" label="状态" width="120">
+          <template #default="{ row }">
+            <el-tag :type="getStatusTagType(row.status)">
+              {{ formatStatus(row.status) }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="createTime" label="创建时间" width="180">
           <template #default="{ row }">
             {{ formatDateTime(row.createTime) }}
@@ -63,20 +78,22 @@
             >
               预览
             </el-button>
-            <el-button 
-              type="success" 
-              size="small" 
-              @click="handleApprove(row)"
-            >
-              通过
-            </el-button>
-            <el-button 
-              type="danger" 
-              size="small" 
-              @click="handleReject(row)"
-            >
-              驳回
-            </el-button>
+            <template v-if="row.status === courseStatusEnum.PENDING_REVIEW">
+              <el-button 
+                type="success" 
+                size="small" 
+                @click="handleApprove(row)"
+              >
+                通过
+              </el-button>
+              <el-button 
+                type="danger" 
+                size="small" 
+                @click="handleReject(row)"
+              >
+                驳回
+              </el-button>
+            </template>
           </template>
         </el-table-column>
       </el-table>
@@ -174,12 +191,14 @@
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="previewDialogVisible = false">关闭</el-button>
-          <el-button type="success" @click="handlePreviewApprove">
-            通过审核
-          </el-button>
-          <el-button type="danger" @click="handlePreviewReject">
-            驳回课程
-          </el-button>
+          <template v-if="currentCourse && currentCourse.status === courseStatusEnum.PENDING_REVIEW">
+            <el-button type="success" @click="handlePreviewApprove">
+              通过审核
+            </el-button>
+            <el-button type="danger" @click="handlePreviewReject">
+              驳回课程
+            </el-button>
+          </template>
         </span>
       </template>
     </el-dialog>
@@ -202,6 +221,7 @@ interface Course {
   price: number;
   description: string;
   createTime: string;
+  status: number;
   chapters?: any[];
 }
 
@@ -239,6 +259,15 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 const searchKeyword = ref('')
+const selectedStatus = ref<number | null>(null)
+
+// 课程状态选项
+const statusOptions = [
+  { value: courseStatusEnum.DRAFT, label: '草稿' },
+  { value: courseStatusEnum.PENDING_REVIEW, label: '待审核' },
+  { value: courseStatusEnum.PUBLISHED, label: '已发布' },
+  { value: courseStatusEnum.OFFLINE, label: '已下架' }
+]
 
 // 预览相关
 const previewDialogVisible = ref(false)
@@ -257,7 +286,7 @@ const loadData = async () => {
       current: currentPage.value,
       size: pageSize.value,
       keyword: searchKeyword.value,
-      status: courseStatusEnum.PENDING_REVIEW,
+      status: selectedStatus.value,
     })
 
     courseList.value = res.list
@@ -268,6 +297,17 @@ const loadData = async () => {
   } finally {
     loading.value = false
   }
+}
+
+// 获取状态标签类型
+const getStatusTagType = (status: number) => {
+  const typeMap: Record<number, string> = {
+    0: 'info',      // 草稿
+    1: 'warning',   // 待审核
+    2: 'success',   // 已发布
+    3: 'danger'     // 已下架
+  }
+  return typeMap[status] || ''
 }
 
 // 预览课程
@@ -438,6 +478,12 @@ const handlePreviewReject = () => {
 .card-header {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+}
+
+.filter-box {
+  display: flex;
+  gap: 10px;
   align-items: center;
 }
 

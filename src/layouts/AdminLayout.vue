@@ -137,7 +137,7 @@ const menuItems = ref([
     ]
   },
   {
-    title: '课程审核',
+    title: '课程管理',
     index: '/admin/course/review',
     icon: Fold
   }

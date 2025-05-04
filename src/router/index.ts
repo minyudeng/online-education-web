@@ -55,8 +55,8 @@ const router = createRouter({
         {
           path: 'course/review',
           name: 'courseReview',
-          component: () => import('../views/admin/course/CourseReview.vue'),
-          meta: { title: '课程审核' }
+          component: () => import('../views/admin/course/Course.vue'),
+          meta: { title: '课程管理' }
         }
       ]
     },
