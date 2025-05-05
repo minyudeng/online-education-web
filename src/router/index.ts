@@ -12,6 +12,41 @@ const router = createRouter({
       component: Home
     },
     {
+      path: '/learn/:courseId',
+      name: 'learn',
+      component: () => import('../views/learn/index.vue'),
+      meta: { 
+        requiresAuth: true,
+        title: '课程学习'
+      },
+      children: [
+        {
+          path: '',
+          name: 'materials',
+          component: () => import('../views/learn/Materials.vue'),
+          meta: { title: '课程学习 - 课件' }
+        },
+        {
+          path: 'assignments',
+          name: 'assignments',
+          component: () => import('../views/learn/Assignments.vue'),
+          meta: { title: '课程学习 - 作业' }
+        },
+        {
+          path: 'discussion',
+          name: 'discussion',
+          component: () => import('../views/learn/Discussion.vue'),
+          meta: { title: '课程学习 - 讨论' }
+        },
+        {
+          path: 'live',
+          name: 'live',
+          component: () => import('../views/learn/Live.vue'),
+          meta: { title: '课程学习 - 直播' }
+        }
+      ]
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'notFound',
       component: () => import('../views/NotFound.vue'),
@@ -140,7 +175,7 @@ const router = createRouter({
           meta: { title: '作业管理' }
         },
       ]
-    }
+    },
   ]
 })
 
