@@ -291,8 +291,8 @@ const filteredCourses = computed(() => {
       statusText: statusInfo.text,
       statusType: statusInfo.type,
       students: course.learningCount || 0,
-      chapters: 0, // TODO: 后端接口需要补充这个数据
-      sections: 0, // TODO: 后端接口需要补充这个数据
+      chapters: course.chapterCount || 0,
+      sections: course.sectionCount || 0,
       lastUpdated: new Date(course.createTime).toLocaleDateString(),
       coverImage: course.coverUrl || "/placeholder.svg?height=100&width=180",
       level: course.level,

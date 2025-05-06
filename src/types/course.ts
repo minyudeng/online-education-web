@@ -46,6 +46,8 @@ export interface CoursePageVO {
     level?: number
     avgRating?: number
     reviewCount?: number
+    chapterCount?: number
+    sectionCount?: number
     createTime: string
     updateTime?: string
 }
