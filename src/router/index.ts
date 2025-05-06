@@ -47,6 +47,15 @@ const router = createRouter({
       ]
     },
     {
+      path: '/course/:courseId/enrollment',
+      name: 'courseEnrollment',
+      component: () => import('../views/learn/CourseEnrollment.vue'),
+      meta: {
+        requiresAuth: true,
+        title: '未选课提示'
+      }
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'notFound',
       component: () => import('../views/NotFound.vue'),
@@ -186,7 +195,7 @@ const router = createRouter({
 })
 
 // 路由守卫
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   // 设置页面标题
   if (to.meta.title) {
     document.title = `${to.meta.title} - 在线教育平台`
@@ -203,6 +212,38 @@ router.beforeEach((to, from, next) => {
     ElMessage.warning("未登录，请登录后再试")
     next({ path: '/' })
     return
+  }
+  
+  // 如果是访问未选课提示页面，直接放行
+  if (to.name === 'courseEnrollment') {
+    next()
+    return
+  }
+  
+  // 检查课程学习页面是否已选课
+  if (to.path.match(/^\/learn\/\d+/) && to.name !== 'notFound') {
+    const courseId = to.params.courseId as string
+    if (!courseId) {
+      next({ path: '/' })
+      return
+    }
+    
+    try {
+      // 导入课程相关API
+      const { isEnrollment } = await import('@/api/course')
+      const enrolled = await isEnrollment(Number(courseId), Number(userStore.userInfo.id))
+      
+      if (!enrolled) {
+        ElMessage.warning('您尚未选修此课程，无法进入学习页面')
+        next({ path: `/course/${courseId}/enrollment` })
+        return
+      }
+    } catch (error) {
+      console.error('检查选课状态失败', error)
+      ElMessage.error('检查选课状态失败，请重试')
+      next({ path: '/' })
+      return
+    }
   }
   
   // 收集所有需要的角色

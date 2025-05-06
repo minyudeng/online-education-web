@@ -87,3 +87,8 @@ export const createSectionAttachment = (attachment: SectionAttachment) => {
 export const deleteSectionAttachment = (attachmentId: number) => {
   return request.delete<boolean>(`/course/attachment/${attachmentId}`)
 }
+
+// 判断学生是否选课
+export const isEnrollment = (courseId: number, userId: number) => {
+  return request.get<boolean>('/course/is_enrollment', {courseId, userId})
+}

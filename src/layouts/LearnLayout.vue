@@ -102,7 +102,7 @@ provide('courseInfo', courseInfo)
 // 路由参数
 const route = useRoute()
 const router = useRouter()
-const courseId = ref(computed(() => route.params.courseId as string))
+const courseId = computed(() => route.params.courseId as string)
 const activeTab = ref('materials')
 
 // 从路由中获取当前标签页
