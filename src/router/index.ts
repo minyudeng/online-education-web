@@ -14,7 +14,7 @@ const router = createRouter({
     {
       path: '/learn/:courseId',
       name: 'learn',
-      component: () => import('../views/learn/index.vue'),
+      component: () => import('../layouts/LearnLayout.vue'),
       meta: { 
         requiresAuth: true,
         title: '课程学习'

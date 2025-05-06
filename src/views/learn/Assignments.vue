@@ -3,42 +3,44 @@
     <h2>测试与作业</h2>
     <p class="section-description">完成课程作业和测试，巩固所学知识</p>
     
-    <div class="assignments-list">
-      <el-card v-for="assignment in assignments" :key="assignment.id" class="assignment-card">
-        <div class="assignment-content">
-          <div class="assignment-info">
-            <h3>{{ assignment.title }}</h3>
+    <el-row :gutter="20" class="assignments-grid">
+      <el-col v-for="assignment in assignments" :key="assignment.id" :xs="24" :sm="24" :md="12" :lg="12" :xl="8">
+        <el-card class="assignment-card" :class="{ 'completed-card': assignment.status === 'completed' }">
+          <div class="assignment-content">
+            <div class="card-header">
+              <h3 class="assignment-title">{{ assignment.title }}</h3>
+              <el-tag :type="assignment.status === 'pending' ? 'warning' : 'success'" size="small">
+                {{ assignment.status === 'pending' ? '待提交' : '已完成' }}
+              </el-tag>
+            </div>
+            
+            <p class="assignment-desc">{{ assignment.description }}</p>
+            
             <div class="assignment-meta">
-              <div class="status-tag">
-                <el-tag :type="assignment.status === 'pending' ? 'warning' : 'success'">
-                  {{ assignment.status === 'pending' ? '待提交' : '已完成' }}
-                </el-tag>
-              </div>
-              <div class="due-date">
+              <div class="meta-item">
                 <Calendar class="icon-sm" />
                 <span>截止日期: {{ assignment.dueDate }}</span>
               </div>
-              <div v-if="assignment.grade" class="grade">
+              <div v-if="assignment.grade" class="meta-item">
                 <FileText class="icon-sm" />
                 <span>成绩: {{ assignment.grade }}</span>
               </div>
             </div>
-            <p class="assignment-desc">{{ assignment.description }}</p>
             
             <div v-if="assignment.feedback" class="feedback-box">
               <p class="feedback-title">教师反馈:</p>
               <p class="feedback-content">{{ assignment.feedback }}</p>
             </div>
+            
+            <div class="card-footer">
+              <el-button type="primary" :class="{ 'success-button': assignment.status === 'completed' }">
+                {{ assignment.status === 'pending' ? '提交作业' : '查看详情' }}
+              </el-button>
+            </div>
           </div>
-          
-          <div class="assignment-action">
-            <el-button type="primary">
-              {{ assignment.status === 'pending' ? '提交作业' : '查看详情' }}
-            </el-button>
-          </div>
-        </div>
-      </el-card>
-    </div>
+        </el-card>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
@@ -63,12 +65,27 @@ const assignments = ref([
     grade: 85,
     feedback: "很好的完成了NumPy数组操作的练习，但在广播机制的理解上还有提升空间。",
   },
+  {
+    id: 3,
+    title: "数据可视化实战作业",
+    dueDate: "2023-11-25",
+    status: "pending",
+    description: "利用Matplotlib和Seaborn创建至少3种不同类型的数据可视化图表，并进行解释。",
+  },
+  {
+    id: 4,
+    title: "Pandas数据分析项目",
+    dueDate: "2023-11-10",
+    status: "completed",
+    grade: 92,
+    feedback: "出色的数据分析项目！数据清洗和可视化做得非常好，报告结构清晰。",
+  },
 ])
 </script>
 
 <style scoped>
 .assignments-container {
-  max-width: 800px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 30px 20px;
 }
@@ -83,45 +100,64 @@ h2 {
   margin-bottom: 30px;
 }
 
-.assignments-list {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.assignments-grid {
+  margin-bottom: 20px;
 }
 
 .assignment-card {
+  height: 100%;
   border-radius: 8px;
+  transition: all 0.3s ease;
+  margin-bottom: 20px;
+}
+
+.assignment-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+}
+
+.completed-card {
+  border-left: 4px solid var(--el-color-success);
 }
 
 .assignment-content {
   display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.card-header {
+  display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 20px;
+  margin-bottom: 12px;
 }
 
-.assignment-info {
-  flex: 1;
-}
-
-.assignment-info h3 {
+.assignment-title {
   font-size: 18px;
-  margin: 0 0 10px 0;
+  margin: 0;
+  flex: 1;
+  padding-right: 10px;
+}
+
+.assignment-desc {
+  margin: 0 0 15px 0;
+  color: var(--el-text-color-regular);
+  line-height: 1.5;
+  flex-grow: 1;
 }
 
 .assignment-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 15px;
-  margin-bottom: 10px;
+  margin-bottom: 15px;
 }
 
-.status-tag, .due-date, .grade {
+.meta-item {
   display: flex;
   align-items: center;
   gap: 5px;
   font-size: 14px;
   color: var(--el-text-color-secondary);
+  margin-bottom: 5px;
 }
 
 .icon-sm {
@@ -129,16 +165,11 @@ h2 {
   height: 14px;
 }
 
-.assignment-desc {
-  margin: 10px 0;
-  color: var(--el-text-color-regular);
-}
-
 .feedback-box {
   background-color: var(--el-fill-color-light);
   border-radius: 6px;
   padding: 12px;
-  margin-top: 15px;
+  margin-bottom: 15px;
 }
 
 .feedback-title {
@@ -153,20 +184,13 @@ h2 {
   color: var(--el-text-color-secondary);
 }
 
-.assignment-action {
-  flex-shrink: 0;
+.card-footer {
+  margin-top: auto;
   padding-top: 10px;
 }
 
-@media (max-width: 768px) {
-  .assignment-content {
-    flex-direction: column;
-  }
-  
-  .assignment-action {
-    width: 100%;
-    display: flex;
-    justify-content: flex-end;
-  }
+.success-button {
+  background-color: var(--el-color-success);
+  border-color: var(--el-color-success);
 }
 </style> 
