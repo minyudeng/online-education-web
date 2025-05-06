@@ -8,33 +8,14 @@ export const createCourseApi = (course: createCourse) => {
 
 // 获取课程列表
 export const getCourseList = (params: {
-  current: number;
-  size: number;
-  categoryId?: number;
-  keyword?: string;
-  teacherId?: number;
-  status?: number;
+  current: number,
+  size: number,
+  categoryId?: number,
+  keyword?: string,
+  teacherId?: number,
+  status?: number
 }) => {
-  return request.get<{
-    list: CoursePageVO[];
-    total: number;
-    pageNum: number;
-    pageSize: number;
-    size: number;
-    startRow: number;
-    endRow: number;
-    pages: number;
-    prePage: number;
-    nextPage: number;
-    isFirstPage: boolean;
-    isLastPage: boolean;
-    hasPreviousPage: boolean;
-    hasNextPage: boolean;
-    navigatePages: number;
-    navigatepageNums: number[];
-    navigateFirstPage: number;
-    navigateLastPage: number;
-  }>('/course/list', params)
+  return request.get<{list: CoursePageVO[], total: number}>('/course/list', params)
 }
 
 // 更新课程

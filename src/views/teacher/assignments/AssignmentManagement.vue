@@ -6,7 +6,7 @@
         <h1 class="main-title">作业管理</h1>
         <p class="title-desc">创建和管理课程作业与习题</p>
       </div>
-      <el-button type="primary" class="create-btn">
+      <el-button type="primary" class="create-btn" @click="showCreateDialog">
         <plus class="icon" />
         创建新作业
       </el-button>
@@ -17,16 +17,18 @@
       <div class="search-container">
         <el-input
           v-model="searchQuery"
-          placeholder="搜索作业或提交..."
+          placeholder="搜索作业..."
           :prefix-icon="Search"
           clearable
           class="search-input"
+          @input="watchFilters"
         />
       </div>
       <el-select
         v-model="statusFilter"
         placeholder="筛选状态"
         class="status-filter"
+        @change="watchFilters"
       >
         <template #prefix>
           <filter-icon class="select-icon" />
@@ -34,13 +36,12 @@
         <el-option label="所有状态" value="all" />
         <el-option label="进行中" value="active" />
         <el-option label="已结束" value="ended" />
-        <el-option label="待批改" value="pending" />
-        <el-option label="已批改" value="graded" />
       </el-select>
       <el-select
         v-model="courseFilter"
         placeholder="筛选课程"
         class="course-filter"
+        @change="watchFilters"
       >
         <template #prefix>
           <filter-icon class="select-icon" />
@@ -48,172 +49,168 @@
         <el-option label="所有课程" value="all" />
         <el-option
           v-for="course in uniqueCourses"
-          :key="course"
-          :label="course"
-          :value="course"
+          :key="course.value"
+          :label="course.label"
+          :value="course.value"
         />
       </el-select>
     </div>
 
-    <!-- 选项卡 -->
-    <el-tabs v-model="activeTab" class="main-tabs">
-      <el-tab-pane name="assignments">
-        <template #label>
-          <div class="tab-label">
-            <file-text class="tab-icon" />
-            <span>作业</span>
-          </div>
-        </template>
-        
-        <!-- 作业列表 -->
-        <div class="assignments-list">
-          <el-card
-            v-for="assignment in filteredAssignments"
-            :key="assignment.id"
-            class="assignment-card"
-          >
-            <div class="assignment-content">
-              <div class="assignment-info">
-                <div class="assignment-header">
-                  <h3 class="assignment-title">{{ assignment.title }}</h3>
-                  <el-tag :type="assignment.status === 'active' ? 'primary' : 'info'" size="small">
-                    {{ assignment.status === 'active' ? '进行中' : '已结束' }}
-                  </el-tag>
-                </div>
-                <p class="assignment-course">{{ assignment.course }}</p>
-                <div class="assignment-meta">
-                  <div class="meta-item">
-                    <clock class="meta-icon" />
-                    <span>截止日期: {{ assignment.dueDate }}</span>
-                  </div>
-                  <div class="meta-item">
-                    <file-text class="meta-icon" />
-                    <span>提交: {{ assignment.submissions }}</span>
-                  </div>
-                  <div class="meta-item">
-                    <x-icon class="meta-icon pending-icon" />
-                    <span>待批: {{ assignment.pending }}</span>
-                  </div>
-                  <div class="meta-item">
-                    <check class="meta-icon graded-icon" />
-                    <span>已批: {{ assignment.graded }}</span>
-                  </div>
-                </div>
+    <!-- 作业列表 -->
+    <div v-loading="loading" class="assignments-list">
+      <el-empty v-if="filteredAssignments.length === 0" description="暂无作业数据" />
+      <el-card
+        v-for="assignment in filteredAssignments"
+        :key="assignment.id"
+        class="assignment-card"
+      >
+        <div class="assignment-content">
+          <div class="assignment-info">
+            <div class="assignment-header">
+              <h3 class="assignment-title">{{ assignment.title }}</h3>
+              <el-tag :type="assignment.status === 1 ? 'primary' : 'info'" size="small">
+                {{ assignment.statusText }}
+              </el-tag>
+            </div>
+            <p class="assignment-course">{{ assignment.courseName }}</p>
+            <div class="assignment-meta">
+              <div class="meta-item">
+                <clock class="meta-icon" />
+                <span>截止日期: {{ assignment.dueDate }}</span>
               </div>
-              <div class="assignment-actions">
-                <el-button plain size="small">
-                  <eye class="icon" />
-                  查看详情
-                </el-button>
-                <el-dropdown trigger="click">
-                  <el-button circle text>
-                    <more-horizontal />
-                  </el-button>
-                  <template #dropdown>
-                    <el-dropdown-menu>
-                      <el-dropdown-item>
-                        <file-text class="dropdown-icon" />
-                        批改作业
-                      </el-dropdown-item>
-                      <el-dropdown-item>
-                        <arrow-up-down class="dropdown-icon" />
-                        导出成绩
-                      </el-dropdown-item>
-                      <el-dropdown-item divided>
-                        <chevron-down class="dropdown-icon" />
-                        延长截止日期
-                      </el-dropdown-item>
-                    </el-dropdown-menu>
-                  </template>
-                </el-dropdown>
+              <div class="meta-item">
+                <file-text class="meta-icon" />
+                <span>提交: {{ assignment.submissions }}</span>
+              </div>
+              <div class="meta-item">
+                <x-icon class="meta-icon pending-icon" />
+                <span>待批: {{ assignment.pending }}</span>
+              </div>
+              <div class="meta-item">
+                <check class="meta-icon graded-icon" />
+                <span>已批: {{ assignment.graded }}</span>
               </div>
             </div>
-          </el-card>
+          </div>
+          <div class="assignment-actions">
+            <el-button plain size="small" @click="viewAssignmentDetails(assignment.id)">
+              <eye class="icon" />
+              查看详情
+            </el-button>
+            <el-dropdown trigger="click">
+              <el-button circle text>
+                <more-horizontal />
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item @click="viewAssignmentDetails(assignment.id)">
+                    <file-text class="dropdown-icon" />
+                    批改作业
+                  </el-dropdown-item>
+                  <el-dropdown-item>
+                    <arrow-up-down class="dropdown-icon" />
+                    导出成绩
+                  </el-dropdown-item>
+                  <el-dropdown-item divided @click="confirmDeleteAssignment(assignment.id)">
+                    <x-icon class="dropdown-icon" style="color: #F56C6C;" />
+                    删除作业
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
         </div>
-      </el-tab-pane>
-      
-      <el-tab-pane name="submissions">
-        <template #label>
-          <div class="tab-label">
-            <clock class="tab-icon" />
-            <span>提交记录</span>
-          </div>
-        </template>
+      </el-card>
+    </div>
+
+    <!-- 创建作业弹窗 -->
+    <el-dialog
+      v-model="createDialogVisible"
+      title="创建新作业"
+      width="50%"
+      :close-on-click-modal="false"
+      :before-close="handleDialogClose"
+    >
+      <el-form 
+        ref="assignmentFormRef"
+        :model="assignmentForm"
+        :rules="rules"
+        label-position="top"
+        v-loading="formLoading"
+      >
+        <el-form-item label="选择课程" prop="courseId">
+          <el-select 
+            v-model="assignmentForm.courseId" 
+            placeholder="请选择课程"
+            class="full-width"
+            filterable
+          >
+            <el-option
+              v-for="course in coursesList"
+              :key="course.id"
+              :label="course.title"
+              :value="course.id"
+            />
+          </el-select>
+        </el-form-item>
         
-        <!-- 提交记录表格 -->
-        <el-card class="submissions-card">
-          <template #header>
-            <div class="card-header">
-              <h3 class="card-title">学生提交记录</h3>
-              <p class="card-desc">查看和批改学生提交的作业</p>
-            </div>
-          </template>
-          
-          <div class="submissions-table">
-            <div class="table-header">
-              <div class="header-cell student-col">学生</div>
-              <div class="header-cell assignment-col">作业</div>
-              <div class="header-cell time-col">提交时间</div>
-              <div class="header-cell status-col">状态</div>
-              <div class="header-cell actions-col">操作</div>
-            </div>
-            
-            <div
-              v-for="submission in filteredSubmissions"
-              :key="submission.id"
-              class="table-row"
-            >
-              <div class="table-cell student-col">
-                <span class="student-name">{{ submission.student }}</span>
-              </div>
-              <div class="table-cell assignment-col">
-                <div class="assignment-name">{{ submission.assignment }}</div>
-                <div class="assignment-course">{{ submission.course }}</div>
-              </div>
-              <div class="table-cell time-col">
-                <span class="submission-time">{{ submission.submittedAt }}</span>
-              </div>
-              <div class="table-cell status-col">
-                <template v-if="submission.status === 'pending'">
-                  <el-tag type="warning" effect="light" size="small">
-                    待批改
-                  </el-tag>
-                </template>
-                <template v-else>
-                  <div class="status-with-score">
-                    <el-tag type="success" effect="light" size="small">
-                      已批改
-                    </el-tag>
-                    <span class="score">{{ submission.score }}分</span>
-                  </div>
-                </template>
-              </div>
-              <div class="table-cell actions-col">
-                <div class="submission-actions">
-                  <el-button text size="small">
-                    <eye class="icon" />
-                    查看
-                  </el-button>
-                  <el-button 
-                    v-if="submission.status === 'pending'" 
-                    plain 
-                    size="small"
-                  >
-                    <file-text class="icon" />
-                    批改
-                  </el-button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </el-card>
-      </el-tab-pane>
-    </el-tabs>
+        <el-form-item label="作业标题" prop="title">
+          <el-input v-model="assignmentForm.title" placeholder="输入作业标题" />
+        </el-form-item>
+        
+        <el-form-item label="作业描述" prop="description">
+          <el-input
+            v-model="assignmentForm.description"
+            type="textarea"
+            :rows="5"
+            placeholder="输入作业描述和要求..."
+          />
+        </el-form-item>
+        
+        <el-form-item label="开始时间" prop="startTime">
+          <el-date-picker
+            v-model="assignmentForm.startTime"
+            type="datetime"
+            placeholder="选择开始时间"
+            class="full-width"
+            format="YYYY-MM-DD HH:mm"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+          />
+        </el-form-item>
+        
+        <el-form-item label="截止日期" prop="deadline">
+          <el-date-picker
+            v-model="assignmentForm.deadline"
+            type="datetime"
+            placeholder="选择截止日期"
+            class="full-width"
+            format="YYYY-MM-DD HH:mm"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+          />
+        </el-form-item>
+        
+        <el-form-item label="总分" prop="totalScore">
+          <el-input-number 
+            v-model="assignmentForm.totalScore" 
+            :min="1" 
+            :max="100" 
+            :step="5"
+            class="score-input"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="handleDialogClose">取消</el-button>
+          <el-button type="primary" @click="submitForm">创建作业</el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, reactive } from 'vue'
 import {
   ArrowUpDown,
   Check,
@@ -227,160 +224,216 @@ import {
   Search,
   X as XIcon
 } from 'lucide-vue-next'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { getTeacherAssignments, deleteAssignment, createAssignment } from '@/api/assignment'
+import type { AssignmentVO, AssignmentDTO } from '@/types/assignment'
+import { getCourseList } from '@/api/course'
+import type { CoursePageVO } from '@/types/course'
+import { useRouter } from 'vue-router'
+import type { FormInstance, FormRules } from 'element-plus'
+
+// 路由
+const router = useRouter()
 
 // 搜索和筛选状态
 const searchQuery = ref('')
 const statusFilter = ref('all')
 const courseFilter = ref('all')
-const activeTab = ref('assignments')
+const loading = ref(false)
 
 // 作业数据
-const assignmentsData = [
-  {
-    id: 1,
-    title: "Python 数据分析基础练习",
-    course: "Python 数据分析入门",
-    dueDate: "2023-11-20",
-    status: "active",
-    submissions: 32,
-    pending: 12,
-    graded: 20,
-  },
-  {
-    id: 2,
-    title: "NumPy 数组操作实践",
-    course: "Python 数据分析入门",
-    dueDate: "2023-11-15",
-    status: "ended",
-    submissions: 45,
-    pending: 0,
-    graded: 45,
-  },
-  {
-    id: 3,
-    title: "Pandas 数据处理项目",
-    course: "Python 数据分析入门",
-    dueDate: "2023-11-25",
-    status: "active",
-    submissions: 28,
-    pending: 28,
-    graded: 0,
-  },
-  {
-    id: 4,
-    title: "HTML & CSS 布局练习",
-    course: "Web 前端开发实战",
-    dueDate: "2023-11-18",
-    status: "active",
-    submissions: 38,
-    pending: 15,
-    graded: 23,
-  },
-  {
-    id: 5,
-    title: "JavaScript 基础编程题",
-    course: "Web 前端开发实战",
-    dueDate: "2023-11-10",
-    status: "ended",
-    submissions: 40,
-    pending: 0,
-    graded: 40,
-  },
-]
+const assignmentsData = ref<AssignmentVO[]>([])
 
-// 提交记录数据
-const submissionsData = [
-  {
-    id: 1,
-    student: "李明",
-    assignment: "Python 数据分析基础练习",
-    course: "Python 数据分析入门",
-    submittedAt: "2023-11-15 14:30",
-    status: "pending",
-  },
-  {
-    id: 2,
-    student: "张华",
-    assignment: "Python 数据分析基础练习",
-    course: "Python 数据分析入门",
-    submittedAt: "2023-11-15 10:15",
-    status: "graded",
-    score: 85,
-  },
-  {
-    id: 3,
-    student: "王芳",
-    assignment: "Python 数据分析基础练习",
-    course: "Python 数据分析入门",
-    submittedAt: "2023-11-14 16:45",
-    status: "graded",
-    score: 92,
-  },
-  {
-    id: 4,
-    student: "刘强",
-    assignment: "HTML & CSS 布局练习",
-    course: "Web 前端开发实战",
-    submittedAt: "2023-11-16 09:20",
-    status: "pending",
-  },
-  {
-    id: 5,
-    student: "赵敏",
-    assignment: "HTML & CSS 布局练习",
-    course: "Web 前端开发实战",
-    submittedAt: "2023-11-15 11:30",
-    status: "graded",
-    score: 88,
-  },
-  {
-    id: 6,
-    student: "陈明",
-    assignment: "Pandas 数据处理项目",
-    course: "Python 数据分析入门",
-    submittedAt: "2023-11-16 15:10",
-    status: "pending",
-  },
-]
+// 创建作业表单
+const createDialogVisible = ref(false)
+const formLoading = ref(false)
+const coursesList = ref<CoursePageVO[]>([])
+const assignmentFormRef = ref<FormInstance>()
+const assignmentForm = reactive<AssignmentDTO>({
+  courseId: undefined as unknown as number,
+  title: '',
+  description: '',
+  startTime: undefined,
+  deadline: '',
+  totalScore: 100
+})
+
+// 表单验证规则
+const rules = reactive<FormRules>({
+  courseId: [
+    { required: true, message: '请选择课程', trigger: 'change' }
+  ],
+  title: [
+    { required: true, message: '请输入作业标题', trigger: 'blur' },
+    { min: 2, max: 50, message: '标题长度在2到50个字符之间', trigger: 'blur' }
+  ],
+  description: [
+    { required: true, message: '请输入作业描述', trigger: 'blur' }
+  ],
+  deadline: [
+    { required: true, message: '请选择截止日期', trigger: 'change' }
+  ],
+  totalScore: [
+    { required: true, message: '请设置总分', trigger: 'change' }
+  ]
+})
+
+// 初始化数据
+onMounted(async () => {
+  await fetchAssignments()
+})
+
+// 获取作业列表
+const fetchAssignments = async () => {
+  loading.value = true
+  try {
+    const status = statusFilter.value === 'active' ? 1 : 
+               statusFilter.value === 'ended' ? 2 : undefined
+    
+    const courseId = courseFilter.value === 'all' ? undefined : 
+                   parseInt(courseFilter.value)
+    
+    const response = await getTeacherAssignments({
+      status,
+      courseId,
+      keyword: searchQuery.value || undefined
+    })
+    
+    assignmentsData.value = response
+  } catch (error) {
+    console.error('获取作业失败:', error)
+    ElMessage.error('获取作业列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+// 筛选变化时重新加载数据
+const handleFilterChange = async () => {
+  await fetchAssignments()
+}
+
+// 监听筛选条件变化
+const watchFilters = () => {
+  handleFilterChange()
+}
 
 // 获取所有唯一的课程用于筛选
 const uniqueCourses = computed(() => {
-  return [...new Set(assignmentsData.map(assignment => assignment.course))]
+  const courses = assignmentsData.value.map(assignment => ({
+    value: assignment.courseId.toString(),
+    label: assignment.courseName
+  }))
+  
+  // 去重
+  return Array.from(new Map(courses.map(item => [item.value, item])).values())
 })
 
 // 根据搜索和筛选条件过滤作业
 const filteredAssignments = computed(() => {
-  return assignmentsData.filter((assignment) => {
-    const matchesSearch =
-      assignment.title.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      assignment.course.toLowerCase().includes(searchQuery.value.toLowerCase())
-
-    const matchesStatus = statusFilter.value === "all" || assignment.status === statusFilter.value
-    const matchesCourse = courseFilter.value === "all" || assignment.course === courseFilter.value
-
-    return matchesSearch && matchesStatus && matchesCourse
-  })
+  return assignmentsData.value
 })
 
-// 根据搜索和筛选条件过滤提交记录
-const filteredSubmissions = computed(() => {
-  return submissionsData.filter((submission) => {
-    const matchesSearch =
-      submission.student.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      submission.assignment.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      submission.course.toLowerCase().includes(searchQuery.value.toLowerCase())
+// 加载教师课程列表
+const loadCourses = async () => {
+  formLoading.value = true
+  try {
+    const result = await getCourseList({
+      current: 1,
+      size: 100,
+      teacherId: -1 // 使用-1表示当前登录的教师，后端会处理
+    })
+    
+    if (result && result.list) {
+      coursesList.value = result.list
+    }
+  } catch (error) {
+    console.error('获取课程列表失败:', error)
+    ElMessage.error('获取课程列表失败')
+  } finally {
+    formLoading.value = false
+  }
+}
 
-    const matchesStatus = statusFilter.value === "all" || submission.status === statusFilter.value
-    const matchesCourse = courseFilter.value === "all" || submission.course === courseFilter.value
+// 显示创建对话框
+const showCreateDialog = async () => {
+  createDialogVisible.value = true
+  // 重置表单
+  resetForm()
+  // 加载课程列表
+  await loadCourses()
+}
 
-    return matchesSearch && matchesStatus && matchesCourse
+// 重置表单
+const resetForm = () => {
+  Object.assign(assignmentForm, {
+    courseId: undefined as unknown as number,
+    title: '',
+    description: '',
+    startTime: undefined,
+    deadline: '',
+    totalScore: 100
   })
-})
+  if (assignmentFormRef.value) {
+    assignmentFormRef.value.resetFields()
+  }
+}
 
-// 创建新作业方法
-const createNewAssignment = () => {
-  console.log('创建新作业')
-  // 在实际应用中可以跳转到创建作业页面或打开创建作业对话框
+// 关闭对话框
+const handleDialogClose = () => {
+  createDialogVisible.value = false
+  resetForm()
+}
+
+// 提交表单
+const submitForm = async () => {
+  if (!assignmentFormRef.value) return
+  
+  await assignmentFormRef.value.validate(async (valid) => {
+    if (valid) {
+      formLoading.value = true
+      try {
+        await createAssignment(assignmentForm)
+        ElMessage.success('作业创建成功')
+        createDialogVisible.value = false
+        resetForm()
+        // 刷新作业列表
+        await fetchAssignments()
+      } catch (error) {
+        console.error('作业创建失败:', error)
+        ElMessage.error('作业创建失败')
+      } finally {
+        formLoading.value = false
+      }
+    } else {
+      ElMessage.warning('请完善表单信息')
+    }
+  })
+}
+
+// 查看作业详情
+const viewAssignmentDetails = (assignmentId: number) => {
+  router.push(`/teacher/assignments/${assignmentId}`)
+}
+
+// 删除作业
+const confirmDeleteAssignment = (assignmentId: number) => {
+  ElMessageBox.confirm('确定要删除这个作业吗？删除后将无法恢复。', '删除作业', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning',
+  }).then(async () => {
+    try {
+      await deleteAssignment(assignmentId)
+      ElMessage.success('删除成功')
+      fetchAssignments()
+    } catch (error) {
+      console.error('删除作业失败:', error)
+      ElMessage.error('删除作业失败')
+    }
+  }).catch(() => {
+    // 用户取消操作
+  })
 }
 </script>
 
@@ -467,22 +520,6 @@ const createNewAssignment = () => {
   width: 16px;
   height: 16px;
   margin-right: 8px;
-}
-
-/* 选项卡样式 */
-.main-tabs {
-  margin-top: 16px;
-}
-
-.tab-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.tab-icon {
-  width: 16px;
-  height: 16px;
 }
 
 /* 作业列表样式 */
@@ -573,119 +610,18 @@ const createNewAssignment = () => {
   margin-right: 8px;
 }
 
-/* 提交记录表格样式 */
-.submissions-card {
-  margin-top: 16px;
+/* 创建作业弹窗样式 */
+.full-width {
+  width: 100%;
 }
 
-.card-header {
-  margin-bottom: 0;
+.score-input {
+  width: 180px;
 }
 
-.card-title {
-  font-size: 18px;
-  font-weight: 600;
-  margin: 0;
-}
-
-.card-desc {
-  font-size: 14px;
-  color: #909399;
-  margin: 4px 0 0 0;
-}
-
-.submissions-table {
-  border: 1px solid #e4e7ed;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.table-header {
-  display: grid;
-  grid-template-columns: 1fr 2fr 1.5fr 1fr 1fr;
-  background-color: #f5f7fa;
-  border-bottom: 1px solid #e4e7ed;
-  font-weight: 500;
-}
-
-.table-row {
-  display: grid;
-  grid-template-columns: 1fr 2fr 1.5fr 1fr 1fr;
-  border-bottom: 1px solid #e4e7ed;
-}
-
-.table-row:last-child {
-  border-bottom: none;
-}
-
-.header-cell, .table-cell {
-  padding: 12px 16px;
+.dialog-footer {
   display: flex;
-  align-items: center;
-}
-
-.student-name {
-  font-weight: 500;
-}
-
-.assignment-name {
-  font-weight: normal;
-}
-
-.assignment-course {
-  font-size: 12px;
-  color: #909399;
-  margin-top: 4px;
-}
-
-.submission-time {
-  color: #606266;
-}
-
-.status-with-score {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.score {
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.submission-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* 响应式调整 */
-@media (max-width: 992px) {
-  .table-header, .table-row {
-    grid-template-columns: 1fr 2fr 1fr 1fr;
-  }
-  
-  .time-col {
-    display: none;
-  }
-}
-
-@media (max-width: 768px) {
-  .table-header, .table-row {
-    grid-template-columns: 1fr 2fr 1fr;
-  }
-  
-  .status-col {
-    display: none;
-  }
-}
-
-@media (max-width: 576px) {
-  .table-header, .table-row {
-    grid-template-columns: 1fr 1fr;
-  }
-  
-  .assignment-col {
-    display: none;
-  }
+  justify-content: flex-end;
+  gap: 12px;
 }
 </style>

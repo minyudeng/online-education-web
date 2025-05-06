@@ -174,6 +174,12 @@ const router = createRouter({
           component: () => import('../views/teacher/assignments/AssignmentManagement.vue'),
           meta: { title: '作业管理' }
         },
+        {
+          path: 'assignments/:id',
+          name: 'Assignments',
+          component: () => import('../views/teacher/assignments/[id]/index.vue'),
+          meta: { title: '作业批改' }
+        },
       ]
     },
   ]
