@@ -42,6 +42,11 @@ export const updateCourse = (course: CourseDetails) => {
   return request.put<boolean>(`/course`, course)
 }
 
+//获取课程数据
+export const getCourse = (id: number) => {
+  return request.get(`/course/${id}`)
+}
+
 // 删除课程
 export const deleteCourse = (id: number) => {
   return request.delete<boolean>(`/course/${id}`)

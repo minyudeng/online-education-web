@@ -10,6 +10,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     AuthDialog: typeof import('./src/components/AuthDialog.vue')['default']
     CourseCard: typeof import('./src/components/CourseCard.vue')['default']
+    CreateAssignmentDialog: typeof import('./src/components/assignment/CreateAssignmentDialog.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElAside: typeof import('element-plus/es')['ElAside']
     ElAvatar: typeof import('element-plus/es')['ElAvatar']

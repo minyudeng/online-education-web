@@ -50,65 +50,30 @@
     
     <!-- 主要内容区域 -->
     <el-main class="main-content">
-      <!-- 视频播放器 -->
-      <div class="video-player">
-        <div class="video-container" :class="{ 'playing': isPlaying }">
-          <img :src="currentSection.videoUrl || '/placeholder.jpg'" alt="视频封面" class="video-placeholder" />
-          
-          <!-- 弹幕容器 -->
-          <div class="danmu-container">
-            <div 
-              v-for="danmu in visibleDanmu" 
-              :key="danmu.id" 
-              :style="{ top: danmu.position + '%' }"
-              class="danmu-item"
-            >
-              {{ danmu.user }}: {{ danmu.message }}
-            </div>
-          </div>
+      <!-- 视频播放器 - 只在有视频URL时显示 -->
+      <div v-if="currentSection.videoUrl" class="video-player">
+        <div class="video-container">
+          <!-- 视频元素 -->
+          <video 
+            ref="videoRef"
+            :src="currentSection.videoUrl" 
+            :poster="currentSection.videoUrl + '?x-oss-process=video/snapshot,t_1,f_jpg,w_800,h_450'" 
+            class="video-element"
+            controls
+            preload="metadata"
+            @play="isPlaying = true"
+            @pause="isPlaying = false"
+            @ended="isPlaying = false"
+            @timeupdate="handleTimeUpdate"
+          ></video>
           
           <!-- 播放按钮 -->
-          <div class="play-overlay" @click="togglePlayPause">
+          <div v-if="!isPlaying" class="play-overlay" @click="togglePlay">
             <el-button 
-              :icon="isPlaying ? Pause : Play" 
+              :icon="Play" 
               circle 
               class="play-button"
             />
-          </div>
-          
-          <!-- 视频控制栏 -->
-          <div class="video-controls">
-            <div class="progress-bar">
-              <el-slider 
-                v-model="currentTime" 
-                :max="totalDuration" 
-                :format-tooltip="formatTime"
-                @input="seekVideo"
-              />
-              <span class="time-display">{{ formatTime(currentTime) }} / {{ currentSection.duration }}</span>
-            </div>
-            
-            <div class="controls-buttons">
-              <div class="left-controls">
-                <el-button :icon="isPlaying ? Pause : Play" circle plain size="small" @click="togglePlayPause" />
-                
-                <div class="volume-control">
-                  <Volume2 class="icon-sm" />
-                  <el-slider 
-                    v-model="volume" 
-                    :max="100" 
-                    :min="0"
-                    class="volume-slider" 
-                  />
-                </div>
-              </div>
-              
-              <div class="right-controls">
-                <el-tooltip content="视频设置">
-                  <el-button :icon="Settings" circle plain size="small" />
-                </el-tooltip>
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -118,15 +83,10 @@
         <h2>{{ currentSection.title }}</h2>
         <p class="section-description">{{ currentSection.description }}</p>
         
-        <div class="action-buttons">
-          <el-button :icon="Download">下载课程资料</el-button>
-          <el-button :icon="FileText">查看文字稿</el-button>
-        </div>
-        
         <el-divider />
         
         <!-- 附件列表 -->
-        <div class="attachments-section">
+        <div v-if="currentSection.attachments && currentSection.attachments.length > 0" class="attachments-section">
           <h3>课程资料</h3>
           <div class="attachment-list">
             <div 
@@ -135,30 +95,25 @@
               class="attachment-item"
             >
               <div class="attachment-info">
-                <FileText class="icon" />
-                <div>
-                  <p class="attachment-name">{{ attachment.name }}</p>
-                  <p class="attachment-meta">{{ attachment.size }}</p>
+                <component :is="getFileIcon(attachment.fileName || '')" class="icon" />
+                <div class="file-details">
+                  <p class="attachment-name" :title="attachment.fileName">{{ truncateFileName(attachment.fileName) }}</p>
+                  <p class="attachment-meta">{{ formatAttachmentSize(attachment.fileSize) }}</p>
                 </div>
               </div>
-              <el-button :icon="Download" circle plain></el-button>
+              <el-button type="primary" :icon="Download" circle @click="downloadAttachment(attachment.fileUrl, attachment.fileName)"></el-button>
             </div>
           </div>
         </div>
         
-        <el-divider />
+        <el-divider v-if="currentSection.attachments && currentSection.attachments.length > 0" />
         
-        <!-- 文字稿 -->
-        <div class="transcript-section">
+        <!-- 文字稿 - 只在有文字稿时显示 -->
+        <div v-if="currentSection.transcript" class="transcript-section">
           <h3>文字稿</h3>
           <el-scrollbar height="300px" class="transcript-container">
-            <div v-if="currentSection.transcript" class="transcript-content">
-              <p v-for="(paragraph, index) in transcriptParagraphs" :key="index">
-                {{ paragraph }}
-              </p>
-            </div>
-            <div v-else class="transcript-content">
-              <p>文字稿内容不可用</p>
+            <div class="transcript-content">
+              <div v-html="currentSection.transcript"></div>
             </div>
           </el-scrollbar>
         </div>
@@ -168,18 +123,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import {ref, computed, watch, onMounted, h} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { 
   Check, ChevronRight, Download, FileText,
-  Pause, Play, Settings, Volume2 
+  Pause, Play, Settings, Volume2,
+  FileCog, Package, Video as VideoIcon, Image as ImageIcon, Table, FileCode
 } from 'lucide-vue-next'
+import { getCourse } from "@/api/course"
+import { ElMessage } from 'element-plus'
 
-// 类型定义
+// 定义附件类型
 interface Attachment {
-  id: number
-  name: string
-  size: string
+  id: number;
+  courseId: number;
+  sectionId: number;
+  fileId: number;
+  fileName: string;
+  fileUrl: string;
+  fileSize: number;
+  fileType: string;
 }
 
 interface Section {
@@ -218,28 +181,158 @@ interface Course {
   }
 }
 
-interface Danmu {
-  id: number
-  user: string
-  message: string
-  time: number
-  position: number
-}
-
-// 接收父组件传递的props
-const props = defineProps<{
-  course: Course
-  currentSection: Section
-  showSidebar: boolean
-}>()
-
-// 事件
-const emit = defineEmits(['toggle-sidebar'])
-
 // 路由
 const route = useRoute()
 const router = useRouter()
-const sectionId = ref(Number(route.query.section) || 5)
+const sectionId = ref(Number(route.query.section) || 1)
+const courseId = Number(route.params.courseId)
+
+// 课程数据
+const course = ref<Course>({
+  id: 1,
+  title: "",
+  instructor: "",
+  progress: 0,
+  currentChapter: 1,
+  currentSectionId: 1,
+  chapters: [],
+  liveStatus: {
+    isLive: false,
+    title: "",
+    startTime: "",
+    viewers: 0,
+    instructor: "",
+  }
+})
+
+// 当前小节
+const currentSection = ref<Section>({
+  id: 1,
+  title: "",
+  description: "",
+  duration: "00:00",
+  videoUrl: "",
+  transcript: "",
+  completed: false,
+  isFree: false,
+  attachments: []
+})
+
+// 视频元素引用
+const videoRef = ref<HTMLVideoElement | null>(null)
+
+// API请求获取课程数据
+const fetchCourse = async () => {
+  try {
+    const res = await getCourse(courseId)
+    
+    if (res) {
+      const apiData = res
+      
+      // 检查API返回的数据结构
+      if (!apiData.chapters || !Array.isArray(apiData.chapters)) {
+        return;
+      }
+
+      course.value = {
+        id: apiData.id,
+        title: apiData.title,
+        instructor: apiData.teacherName,
+        progress: 0, // API中无此数据，默认为0
+        currentChapter: 1,
+        currentSectionId: Number(sectionId.value),
+        chapters: apiData.chapters.map((chapter: any) => ({
+          id: chapter.id,
+          title: chapter.title,
+          completed: false, // API中无此数据，默认为false
+          sections: chapter.sections.map((section: any) => ({
+            id: section.id,
+            title: section.title,
+            duration: formatDurationFromSeconds(section.duration),
+            completed: false, // API中无此数据，默认为false
+            isFree: section.isFree === 1,
+            videoUrl: section.url,
+            description: section.description,
+            transcript: section.transcript,
+            attachments: section.attachments || []
+          }))
+        })),
+        liveStatus: {
+          isLive: false, // API中无此数据，默认为false
+          title: "",
+          startTime: "",
+          viewers: 0,
+          instructor: apiData.teacherName
+        }
+      }
+      
+      // 更新当前小节
+      updateCurrentSection()
+      
+      // 更新父组件课程信息
+      updateCourseInfoToParent()
+    }
+  } catch (error) {
+    console.error('获取课程数据失败:', error)
+  }
+}
+
+// 格式化秒数为时分秒格式
+const formatDurationFromSeconds = (seconds: number): string => {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+}
+
+// 更新当前小节
+const updateCurrentSection = () => {
+  const currentSectionId = sectionId.value
+  
+  // 查找匹配的小节
+  let found = false;
+  for (const chapter of course.value.chapters) {
+    const section = chapter.sections.find(s => Number(s.id) === Number(currentSectionId))
+    if (section) {
+      currentSection.value = section
+      found = true
+      break
+    }
+  }
+  
+  // 如果没找到匹配的小节，就使用第一个小节
+  if (!found) {
+    
+    // 如果章节或小节为空，发出警告
+    if (course.value.chapters.length === 0) {
+      console.warn("课程没有任何章节!");
+      return;
+    }
+    
+    if (course.value.chapters[0].sections.length === 0) {
+      console.warn("第一章没有任何小节!");
+      return;
+    }
+    
+    // 使用第一章第一节
+    currentSection.value = course.value.chapters[0].sections[0];
+    
+    // 更新URL以反映当前小节
+    router.push({
+      query: { ...route.query, section: currentSection.value.id }
+    });
+  }
+}
+
+// 接收父组件传递的props
+const props = defineProps({
+  showSidebar: {
+    type: Boolean,
+    default: true
+  }
+})
+
+// 事件
+const emit = defineEmits(['toggle-sidebar', 'update-course-info'])
 
 // 章节折叠状态
 const activeChapters = ref(['chapter-2'])
@@ -248,29 +341,43 @@ const activeChapters = ref(['chapter-2'])
 const isPlaying = ref(false)
 const currentTime = ref(0)
 const volume = ref(80)
-const danmuMessage = ref('')
-const danmuMessages = ref<Danmu[]>([
-  { id: 1, user: "学生1", message: "老师好！", time: 5, position: 20 },
-  { id: 2, user: "学生2", message: "这个知识点很重要", time: 8, position: 50 },
-  { id: 3, user: "学生3", message: "请问可以再讲一遍吗？", time: 15, position: 30 },
-  { id: 4, user: "学生4", message: "明白了，谢谢老师", time: 20, position: 70 },
-])
-const visibleDanmu = ref<Danmu[]>([])
 
 // 计算属性
 const totalDuration = computed(() => {
-  if (!props.currentSection?.duration) return 0
-  return parseTime(props.currentSection.duration)
+  if (!currentSection.value?.duration) return 0
+  return parseTime(currentSection.value.duration)
 })
 
-const transcriptParagraphs = computed(() => {
-  if (!props.currentSection?.transcript) return []
-  return props.currentSection.transcript.split('\n\n').filter((p: string) => p.trim())
+const currentChapterIndex = computed(() => {
+  const chapter = course.value.chapters.find(ch => 
+    ch.sections.some(section => section.id === currentSection.value.id)
+  )
+  return chapter ? course.value.chapters.indexOf(chapter) + 1 : 1
+})
+
+const currentSectionIndex = computed(() => {
+  const chapter = course.value.chapters.find(ch => 
+    ch.sections.some(section => section.id === currentSection.value.id)
+  )
+  if (!chapter) return 1
+  const section = chapter.sections.find(s => s.id === currentSection.value.id)
+  return section ? chapter.sections.indexOf(section) + 1 : 1
 })
 
 // 方法
-const togglePlayPause = () => {
-  isPlaying.value = !isPlaying.value
+const togglePlay = () => {
+  if (!videoRef.value || !currentSection.value?.videoUrl) return;
+  
+  if (isPlaying.value) {
+    videoRef.value.pause();
+  } else {
+    videoRef.value.play().catch(error => {
+      console.error('视频播放失败:', error);
+      ElMessage.error('视频播放失败，请检查网络或视频格式');
+    });
+  }
+  
+  isPlaying.value = !isPlaying.value;
 }
 
 const toggleSidebar = () => {
@@ -298,250 +405,171 @@ const seekVideo = (value: number) => {
   currentTime.value = value
 }
 
-// 视频播放监听
-let videoInterval: number | null = null
+// 处理视频时间更新
+const handleTimeUpdate = (event: Event) => {
+  if (!videoRef.value) return;
+  currentTime.value = videoRef.value.currentTime;
+}
 
-watch(isPlaying, (newValue) => {
-  if (newValue) {
-    videoInterval = window.setInterval(() => {
-      currentTime.value += 1
-      if (currentTime.value >= totalDuration.value) {
-        isPlaying.value = false
-        currentTime.value = totalDuration.value
-      }
-      
-      // 模拟弹幕出现
-      const nearbyDanmu = danmuMessages.value.filter(
-        (msg) => Math.abs(msg.time - currentTime.value) < 2 && 
-        !visibleDanmu.value.some((d) => d.id === msg.id)
-      )
+// 更新课程信息函数
+const updateCourseInfoToParent = () => {
+  emit('update-course-info', {
+    title: course.value.title,
+    teacherName: course.value.instructor,
+    currentChapter: currentChapterIndex.value,
+    currentSection: currentSectionIndex.value,
+    isLive: course.value.liveStatus.isLive
+  })
+}
 
-      if (nearbyDanmu.length > 0) {
-        const newVisibleDanmu = nearbyDanmu.map((msg) => ({
-          ...msg,
-          position: Math.floor(Math.random() * 80) + 10,
-        }))
+// 监听当前小节变化，更新父组件
+watch(currentSection, () => {
+  updateCourseInfoToParent()
+}, { deep: true })
 
-        visibleDanmu.value = [...visibleDanmu.value, ...newVisibleDanmu]
-
-        // 动画结束后移除
-        newVisibleDanmu.forEach((danmu) => {
-          setTimeout(() => {
-            visibleDanmu.value = visibleDanmu.value.filter((d) => d.id !== danmu.id)
-          }, 8000)
-        })
-      }
-    }, 1000)
-  } else if (videoInterval) {
-    clearInterval(videoInterval)
-    videoInterval = null
-  }
+// 监听章节和小节索引变化，更新父组件
+watch([currentChapterIndex, currentSectionIndex], () => {
+  updateCourseInfoToParent()
 })
 
-// 监听路由变化更新章节
+// 监听路由参数变化，更新当前小节并通知父组件
 watch(() => route.query.section, (newValue) => {
   if (newValue) {
-    sectionId.value = Number(newValue)
+    const sectionIdValue = Number(newValue)
+    sectionId.value = sectionIdValue
+    console.log("路由参数变化，新的小节ID:", sectionIdValue);
+    
+    // 查找并更新当前小节
+    let found = false
+    for (const chapter of course.value.chapters) {
+      const section = chapter.sections.find(s => Number(s.id) === Number(sectionIdValue))
+      if (section) {
+        currentSection.value = section
+        found = true
+        break
+      }
+    }
+    
+    if (!found) {
+      console.warn(`未找到ID为${sectionIdValue}的小节，可能是因为课程数据还未加载`)
+    }
+  } else {
+    console.log("路由参数中没有section，将使用默认小节");
+    // 没有小节参数时，默认选择第一章第一节
+    if (course.value.chapters.length > 0 && course.value.chapters[0].sections.length > 0) {
+      const firstSection = course.value.chapters[0].sections[0];
+      currentSection.value = firstSection;
+      sectionId.value = firstSection.id;
+      
+      // 更新URL以反映当前小节
+      router.push({
+        query: { ...route.query, section: firstSection.id }
+      });
+    }
   }
+}, { immediate: true })
+
+// 获取文件图标
+const getFileIcon = (fileName: string) => {
+  const extension = fileName.split('.').pop()?.toLowerCase()
+  
+  switch (extension) {
+    case 'pdf':
+      return h(FileText, { color: '#E74C3C', size: 28 })
+    case 'doc':
+    case 'docx':
+      return h(FileText, { color: '#3498DB', size: 28 })
+    case 'ppt':
+    case 'pptx':
+      return h(FileCog, { color: '#E67E22', size: 28 })
+    case 'xls':
+    case 'xlsx':
+      return h(Table, { color: '#27AE60', size: 28 })
+    case 'zip':
+    case 'rar':
+      return h(Package, { color: '#9B59B6', size: 28 })
+    case 'jpg':
+    case 'jpeg':
+    case 'png':
+      return h(ImageIcon, { color: '#1ABC9C', size: 28 })
+    case 'mp4':
+    case 'mov':
+    case 'avi':
+      return h(VideoIcon, { color: '#F39C12', size: 28 })
+    default:
+      return h(FileCode, { color: '#95A5A6', size: 28 })
+  }
+}
+
+// 格式化文件大小
+const formatAttachmentSize = (bytes: number) => {
+  if (!bytes || bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+}
+
+// 下载附件
+const downloadAttachment = (url: string, originalFileName: string) => {
+  try {
+    // 创建下载链接
+    const a = document.createElement('a')
+    a.href = url
+    a.download = originalFileName
+    a.target = '_blank' // 在新标签页打开，避免跨域问题
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    
+    // 提示用户
+    ElMessage.success(`正在下载: ${originalFileName}`)
+  } catch (error) {
+    console.error('下载文件失败:', error)
+    ElMessage.error('下载文件失败')
+  }
+}
+
+// 截断文件名
+const truncateFileName = (fileName: string): string => {
+  // 不再截断文件名，直接返回原始文件名
+  return fileName || '';
+}
+
+onMounted(()=>{
+  fetchCourse().then(() => {
+    // 课程加载完成后，如果URL中没有section参数，则默认选择第一章第一节
+    if (!route.query.section && course.value.chapters.length > 0 && course.value.chapters[0].sections.length > 0) {
+      const firstSection = course.value.chapters[0].sections[0];
+      currentSection.value = firstSection;
+      sectionId.value = firstSection.id;
+      
+      // 更新URL以反映当前小节
+      router.push({
+        query: { ...route.query, section: firstSection.id }
+      });
+    }
+  })
 })
 
-// 模拟数据 - TODO: 替换为API调用
-const course = ref({
-  id: 1,
-  title: "Python 数据分析入门",
-  instructor: "王老师",
-  progress: 75,
-  currentChapter: 2,
-  currentSectionId: 5,
-  chapters: [
-    {
-      id: 1,
-      title: "Python基础入门",
-      completed: true,
-      sections: [
-        {
-          id: 1,
-          title: "Python环境搭建",
-          duration: "15:00",
-          completed: true,
-          isFree: true,
-          videoUrl: "/videos/python-env.mp4",
-          description: "介绍Python开发环境的搭建，包括Python解释器安装、IDE选择等。",
-          transcript: "欢迎来到Python环境搭建课程。\n\n首先，我们需要安装Python解释器。\n\n接下来，我们将学习如何选择合适的IDE。",
-          attachments: [
-            {
-              id: 1,
-              name: "Python安装指南.pdf",
-              size: "2.5MB"
-            },
-            {
-              id: 2,
-              name: "常用IDE对比.xlsx",
-              size: "1.2MB"
-            }
-          ]
-        },
-        {
-          id: 2,
-          title: "Python基础语法",
-          duration: "25:00",
-          completed: true,
-          isFree: false,
-          videoUrl: "/videos/python-basic.mp4",
-          description: "学习Python的基本语法，包括变量、数据类型、运算符等。",
-          transcript: "本节课我们将学习Python的基础语法。\n\n首先介绍变量的概念和使用方法。\n\n然后学习Python的基本数据类型。",
-          attachments: [
-            {
-              id: 3,
-              name: "Python语法速查表.pdf",
-              size: "1.8MB"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: 2,
-      title: "数据分析基础",
-      completed: false,
-      sections: [
-        {
-          id: 3,
-          title: "NumPy基础",
-          duration: "30:00",
-          completed: true,
-          isFree: false,
-          videoUrl: "/videos/numpy-basic.mp4",
-          description: "学习NumPy库的基础知识，包括数组创建、索引和基本运算。",
-          transcript: "NumPy是Python数据分析的基础库。\n\n本节课我们将学习如何创建和操作NumPy数组。",
-          attachments: [
-            {
-              id: 4,
-              name: "NumPy练习代码.py",
-              size: "3.2MB"
-            }
-          ]
-        },
-        {
-          id: 4,
-          title: "Pandas入门",
-          duration: "35:00",
-          completed: true,
-          isFree: false,
-          videoUrl: "/videos/pandas-intro.mp4",
-          description: "介绍Pandas库的基本概念和使用方法，包括Series和DataFrame。",
-          transcript: "Pandas是Python中最强大的数据分析工具之一。\n\n我们将学习如何使用Series和DataFrame处理数据。",
-          attachments: [
-            {
-              id: 5,
-              name: "Pandas示例数据.csv",
-              size: "4.5MB"
-            }
-          ]
-        },
-        {
-          id: 5,
-          title: "数据清洗与预处理",
-          duration: "40:00",
-          completed: false,
-          isFree: false,
-          videoUrl: "/videos/data-cleaning.mp4",
-          description: "学习数据清洗和预处理的基本方法，包括处理缺失值、异常值等。",
-          transcript: "数据清洗是数据分析的重要环节。\n\n本节课将学习如何处理数据中的各种问题。",
-          attachments: [
-            {
-              id: 6,
-              name: "数据清洗指南.pdf",
-              size: "2.8MB"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: 3,
-      title: "数据可视化",
-      completed: false,
-      sections: [
-        {
-          id: 6,
-          title: "Matplotlib基础",
-          duration: "25:00",
-          completed: false,
-          isFree: false,
-          videoUrl: "/videos/matplotlib-basic.mp4",
-          description: "学习使用Matplotlib创建基本的数据可视化图表。",
-          transcript: "Matplotlib是Python最基础的可视化库。\n\n我们将学习如何创建各种类型的图表。",
-          attachments: [
-            {
-              id: 7,
-              name: "Matplotlib示例代码.py",
-              size: "1.5MB"
-            }
-          ]
-        },
-        {
-          id: 7,
-          title: "Seaborn进阶",
-          duration: "30:00",
-          completed: false,
-          isFree: false,
-          videoUrl: "/videos/seaborn-advanced.mp4",
-          description: "深入学习Seaborn库，创建更美观的统计图表。",
-          transcript: "Seaborn提供了更高级的统计可视化功能。\n\n本节课将学习如何创建专业的统计图表。",
-          attachments: [
-            {
-              id: 8,
-              name: "Seaborn样式指南.pdf",
-              size: "2.1MB"
-            }
-          ]
-        }
-      ]
-    }
-  ],
-  liveStatus: {
-    isLive: true,
-    title: "Python数据可视化实战",
-    startTime: "2023-11-18 19:00",
-    viewers: 128,
-    instructor: "王老师",
-  }
-})
-
-// 当前章节 - TODO: 替换为API调用
-const currentSection = ref({
-  id: 5,
-  title: "数据清洗与预处理",
-  description: "学习数据清洗和预处理的基本方法，包括处理缺失值、异常值等。",
-  duration: "40:00",
-  videoUrl: "/videos/data-cleaning.mp4",
-  transcript: "数据清洗是数据分析的重要环节。\n\n本节课将学习如何处理数据中的各种问题。",
-  attachments: [
-    {
-      id: 6,
-      name: "数据清洗指南.pdf",
-      size: "2.8MB"
-    }
-  ]
-})
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .materials-container {
   height: 100%;
   display: flex;
 }
 
 .course-sidebar {
-  border-right: 1px solid var(--el-border-color);
-  background-color: var(--el-fill-color-light);
+  border-right: 1px solid var(--el-border-color-light);
+  background-color: #f9fafc;
   overflow-y: auto;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
 }
 
 .sidebar-header {
-  padding: 15px;
-  border-bottom: 1px solid var(--el-border-color);
+  padding: 16px;
+  border-bottom: 1px solid var(--el-border-color-light);
   background-color: var(--el-bg-color);
   position: sticky;
   top: 0;
@@ -551,7 +579,9 @@ const currentSection = ref({
 .sidebar-header h3 {
   margin: 0;
   font-size: 16px;
+  font-weight: 600;
   margin-bottom: 12px;
+  color: var(--el-text-color-primary);
 }
 
 .progress-container {
@@ -567,26 +597,38 @@ const currentSection = ref({
 
 .custom-collapse {
   --el-collapse-header-height: auto;
+  border: none;
+  
+  :deep(.el-collapse-item__header) {
+    padding: 12px 16px;
+    font-weight: 500;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+  
+  :deep(.el-collapse-item__content) {
+    padding-bottom: 0;
+  }
 }
 
 .chapter-title {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 0;
+  gap: 12px;
+  padding: 6px 0;
 }
 
 .chapter-index {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background-color: transparent;
-  border: 1px solid var(--el-text-color-secondary);
+  background-color: #f0f2f5;
+  border: 1px solid var(--el-border-color);
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  font-weight: 500;
+  color: var(--el-text-color-regular);
 }
 
 .chapter-index.completed {
@@ -596,22 +638,23 @@ const currentSection = ref({
 }
 
 .section-list {
-  padding-left: 30px;
+  padding: 4px 0 8px 36px;
 }
 
 .section-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: 10px 16px;
   border-radius: 4px;
   cursor: pointer;
-  margin-bottom: 2px;
+  margin: 4px 16px 4px 0;
   font-size: 14px;
+  transition: all 0.2s ease;
 }
 
 .section-item:hover {
-  background-color: var(--el-fill-color);
+  background-color: var(--el-fill-color-light);
 }
 
 .section-item.active {
@@ -624,12 +667,21 @@ const currentSection = ref({
   display: flex;
   align-items: center;
   gap: 8px;
+  overflow: hidden;
+  flex: 1;
+}
+
+.section-left span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .section-right {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .completed {
@@ -650,8 +702,7 @@ const currentSection = ref({
 }
 
 .icon {
-  width: 16px;
-  height: 16px;
+  flex-shrink: 0;
 }
 
 .icon-sm {
@@ -672,56 +723,38 @@ const currentSection = ref({
   overflow: hidden;
 }
 
-.video-placeholder {
+.video-element {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-}
-
-.danmu-container {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.danmu-item {
-  position: absolute;
-  white-space: nowrap;
-  color: white;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
-  padding: 2px 6px;
-  right: -100%;
-  background-color: transparent;
-  animation: danmu 8s linear forwards;
-}
-
-@keyframes danmu {
-  from {
-    right: -100%;
-  }
-  to {
-    right: 100%;
-  }
+  object-fit: contain;
 }
 
 .play-overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  background-color: rgba(0, 0, 0, 0.3);
+  z-index: 10;
 }
 
 .play-button {
   width: 64px;
   height: 64px;
-  font-size: 24px;
   background-color: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(4px);
   border: 1px solid rgba(255, 255, 255, 0.3);
   color: white;
+  transition: transform 0.2s ease;
+}
+
+.play-button:hover {
+  transform: scale(1.1);
+  background-color: rgba(255, 255, 255, 0.3);
 }
 
 .video-controls {
@@ -732,14 +765,6 @@ const currentSection = ref({
   background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
   padding: 15px;
   transition: opacity 0.3s;
-}
-
-.video-container:not(:hover) .video-controls {
-  opacity: 0;
-}
-
-.video-container.playing:not(:hover) .play-overlay {
-  opacity: 0;
 }
 
 .progress-bar {
@@ -794,12 +819,13 @@ const currentSection = ref({
   margin-bottom: 20px;
 }
 
-.action-buttons {
+/* 注释掉不再需要的样式 */
+/* .action-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 20px;
-}
+} */
 
 .attachments-section, .transcript-section {
   margin-top: 20px;
@@ -812,37 +838,61 @@ const currentSection = ref({
 }
 
 .attachment-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  margin-top: 12px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.03);
+  max-width: 100%;
 }
 
 .attachment-item {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  padding: 12px 15px;
-  border-radius: 8px;
-  border: 1px solid var(--el-border-color);
-  background-color: var(--el-bg-color);
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  transition: background-color 0.3s;
+  
+  &:last-child {
+    border-bottom: none;
+  }
+  
+  &:hover {
+    background-color: var(--el-fill-color-light);
+  }
 }
 
 .attachment-info {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  overflow: hidden;
+  max-width: calc(100% - 60px);
+  width: 100%;
+}
+
+.file-details {
+  overflow: hidden;
+  width: 100%;
+  max-width: 360px; /* 限制容器最大宽度 */
 }
 
 .attachment-name {
   font-weight: 500;
   margin: 0;
+  color: var(--el-text-color-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .attachment-meta {
   font-size: 12px;
   color: var(--el-text-color-secondary);
   margin: 0;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .transcript-container {
@@ -852,8 +902,75 @@ const currentSection = ref({
   background-color: var(--el-bg-color);
 }
 
-.transcript-content p {
+.transcript-content {
   margin-bottom: 12px;
+}
+
+/* 添加样式使HTML内容正确显示 */
+.transcript-content :deep(h1) {
+  font-size: 1.5em;
+  margin-bottom: 0.5em;
+  font-weight: bold;
+}
+
+.transcript-content :deep(h2) {
+  font-size: 1.3em;
+  margin-bottom: 0.5em;
+  font-weight: bold;
+}
+
+.transcript-content :deep(h3) {
+  font-size: 1.1em;
+  margin-bottom: 0.5em;
+  font-weight: bold;
+}
+
+.transcript-content :deep(p) {
+  margin-bottom: 1em;
+}
+
+.transcript-content :deep(ul), 
+.transcript-content :deep(ol) {
+  padding-left: 1.5em;
+  margin-bottom: 1em;
+}
+
+.transcript-content :deep(li) {
+  margin-bottom: 0.5em;
+}
+
+.transcript-content :deep(em) {
+  font-style: italic;
+}
+
+.transcript-content :deep(strong) {
+  font-weight: bold;
+}
+
+.transcript-content :deep(u) {
+  text-decoration: underline;
+}
+
+.transcript-content :deep(blockquote) {
+  border-left: 3px solid var(--el-border-color-light);
+  padding-left: 1em;
+  margin-left: 0;
+  color: var(--el-text-color-secondary);
+}
+
+.transcript-content :deep(code) {
+  font-family: monospace;
+  background-color: var(--el-fill-color-lighter);
+  padding: 0.2em 0.4em;
+  border-radius: 3px;
+}
+
+.transcript-content :deep(pre) {
+  background-color: var(--el-fill-color-lighter);
+  padding: 1em;
+  border-radius: 5px;
+  overflow-x: auto;
+  margin-bottom: 1em;
 }
 
 :deep(.el-slider__runway) {
