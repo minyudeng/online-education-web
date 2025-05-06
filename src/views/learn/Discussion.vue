@@ -199,7 +199,7 @@ const filteredDiscussions = computed(() => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 20px;
+  margin-bottom: 25px;
 }
 
 h2 {
@@ -216,7 +216,7 @@ h2 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 25px;
   flex-wrap: wrap;
   gap: 15px;
 }
@@ -233,14 +233,17 @@ h2 {
 }
 
 .discussion-grid {
-  margin-bottom: 20px;
+  margin-bottom: 30px;
+}
+
+.el-col {
+  padding-bottom: 24px;
 }
 
 .discussion-card {
   height: 100%;
   border-radius: 8px;
   transition: all 0.3s ease;
-  margin-bottom: 20px;
 }
 
 .discussion-card:hover {
@@ -256,6 +259,7 @@ h2 {
   display: flex;
   flex-direction: column;
   height: 100%;
+  padding: 6px 0;
 }
 
 .discussion-header-info {
