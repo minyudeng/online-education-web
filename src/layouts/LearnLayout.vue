@@ -189,6 +189,27 @@ const updateCourseInfo = (info: CourseInfo) => {
 .tabs-container {
   border-bottom: 1px solid var(--el-border-color);
   background-color: var(--el-bg-color);
+  line-height: 1;
+}
+
+/* 修复tabs高度不一致问题 */
+:deep(.el-tabs__header) {
+  margin: 0;
+}
+
+:deep(.el-tabs__nav-wrap::after) {
+  height: 1px;
+}
+
+:deep(.el-overlay-dialog),
+:deep(.el-tabs--top) {
+  box-sizing: border-box;
+}
+
+:deep(.el-tabs__nav) {
+  height: 40px;
+  display: flex;
+  align-items: center;
 }
 
 .content-container {

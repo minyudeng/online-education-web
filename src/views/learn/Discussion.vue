@@ -5,7 +5,7 @@
         <h2>课程讨论区</h2>
         <p class="section-description">与同学和老师交流学习心得和问题</p>
       </div>
-      <el-button type="primary" :icon="Plus">发起讨论</el-button>
+      <el-button type="primary" :icon="Plus" @click="openCreateDialog">发起讨论</el-button>
     </div>
     
     <div class="filter-toolbar">
@@ -28,18 +28,18 @@
     <el-row :gutter="20" class="discussion-grid">
       <el-col v-for="discussion in filteredDiscussions" :key="discussion.id" 
               :xs="24" :sm="24" :md="12" :lg="8" :xl="8">
-        <el-card class="discussion-card" :class="{ 'solved-topic': discussion.isSolved }">
+        <el-card class="discussion-card" :class="{ 'solved-topic': discussion.isResolved === 1 }">
           <div class="discussion-content">
             <div class="discussion-header-info">
               <div class="author-info">
-                <el-avatar :size="40" :src="discussion.avatar">{{ discussion.author.charAt(0) }}</el-avatar>
+                <el-avatar :size="40" :src="discussion.avatarUrl">{{ discussion.nickName.charAt(0) }}</el-avatar>
                 <div class="author-details">
-                  <span class="author-name">{{ discussion.author }}</span>
-                  <span class="discussion-time">{{ discussion.time }}</span>
+                  <span class="author-name">{{ discussion.nickName }}</span>
+                  <span class="discussion-time">{{ discussion.createTime }}</span>
                 </div>
               </div>
               <div class="discussion-tags">
-                <el-tag v-if="discussion.isSolved" size="small" type="success">已解决</el-tag>
+                <el-tag v-if="discussion.isResolved === 1" size="small" type="success">已解决</el-tag>
               </div>
             </div>
             
@@ -49,15 +49,15 @@
             <div class="discussion-meta">
               <div class="meta-item">
                 <MessageSquare class="icon-sm" />
-                <span>{{ discussion.replies }} 回复</span>
+                <span>{{ discussion.repliesCount }} 回复</span>
               </div>
               <div class="meta-item">
                 <Eye class="icon-sm" />
-                <span>{{ discussion.views }} 浏览</span>
+                <span>{{ discussion.viewCount }} 浏览</span>
               </div>
               <div class="meta-item">
                 <ThumbsUp class="icon-sm" />
-                <span>{{ discussion.likes }} 点赞</span>
+                <span>{{ discussion.likeCount }} 点赞</span>
               </div>
             </div>
             
@@ -85,14 +85,14 @@
         <div class="original-post">
           <div class="post-header">
             <div class="author-info">
-              <el-avatar :size="40" :src="currentDiscussion.avatar">{{ currentDiscussion.author.charAt(0) }}</el-avatar>
+              <el-avatar :size="40" :src="currentDiscussion.avatarUrl">{{ currentDiscussion.nickName.charAt(0) }}</el-avatar>
               <div class="author-details">
-                <span class="author-name">{{ currentDiscussion.author }}</span>
-                <span class="post-time">{{ currentDiscussion.time }}</span>
+                <span class="author-name">{{ currentDiscussion.nickName }}</span>
+                <span class="post-time">{{ currentDiscussion.createTime }}</span>
               </div>
             </div>
             <div class="post-tags">
-              <el-tag v-if="currentDiscussion.isSolved" size="small" type="success">已解决</el-tag>
+              <el-tag v-if="currentDiscussion.isResolved === 1" size="small" type="success">已解决</el-tag>
             </div>
           </div>
           <div class="post-content">
@@ -107,13 +107,13 @@
             <div v-for="reply in discussionReplies" :key="reply.id" class="reply-item">
               <div class="reply-header">
                 <div class="author-info">
-                  <el-avatar :size="32" :src="reply.avatar">{{ reply.author.charAt(0) }}</el-avatar>
+                  <el-avatar :size="32" :src="reply.avatarUrl">{{ reply.nickName.charAt(0) }}</el-avatar>
                   <div class="author-details">
                     <div class="name-badge">
-                      <span class="author-name">{{ reply.author }}</span>
+                      <span class="author-name">{{ reply.nickName }}</span>
                       <el-tag v-if="reply.isTeacher" size="small" type="warning">老师</el-tag>
                     </div>
-                    <span class="post-time">{{ reply.time }}</span>
+                    <span class="post-time">{{ reply.createTime }}</span>
                   </div>
                 </div>
               </div>
@@ -132,18 +132,18 @@
                 <div v-for="nestedReply in reply.nestedReplies" :key="nestedReply.id" class="nested-reply-item">
                   <div class="reply-header">
                     <div class="author-info">
-                      <el-avatar :size="28" :src="nestedReply.avatar">{{ nestedReply.author.charAt(0) }}</el-avatar>
+                      <el-avatar :size="28" :src="nestedReply.avatarUrl">{{ nestedReply.nickName.charAt(0) }}</el-avatar>
                       <div class="author-details">
                         <div class="name-badge">
-                          <span class="author-name">{{ nestedReply.author }}</span>
+                          <span class="author-name">{{ nestedReply.nickName }}</span>
                           <el-tag v-if="nestedReply.isTeacher" size="small" type="warning">老师</el-tag>
                         </div>
-                        <span class="post-time">{{ nestedReply.time }}</span>
+                        <span class="post-time">{{ nestedReply.createTime }}</span>
                       </div>
                     </div>
                   </div>
                   <div class="reply-content">
-                    <p><span class="reply-to">@{{ nestedReply.replyTo }}</span> {{ nestedReply.content }}</p>
+                    <p><span class="reply-to">@{{ nestedReply.replyToName }}</span> {{ nestedReply.content }}</p>
                   </div>
                   <div class="reply-actions">
                     <el-button type="text" size="small" @click="handleNestedReply(nestedReply, reply)">回复</el-button>
@@ -170,47 +170,83 @@
         </div>
       </div>
     </el-dialog>
+    
+    <!-- 发起讨论对话框 -->
+    <el-dialog
+      v-model="createDialogVisible"
+      title="发起新讨论"
+      width="60%"
+      :before-close="handleCreateDialogClose"
+      :append-to-body="true"
+      :lock-scroll="true"
+      class="create-discussion-dialog"
+    >
+      <div class="create-discussion-content">
+        <el-form :model="newDiscussion" label-position="top">
+          <el-form-item label="讨论标题" required>
+            <el-input 
+              v-model="newDiscussion.title" 
+              placeholder="请输入讨论标题，简明扼要描述您的问题或观点"
+              maxlength="100"
+              show-word-limit
+            />
+          </el-form-item>
+          <el-form-item label="讨论内容" required>
+            <el-input
+              v-model="newDiscussion.content"
+              type="textarea"
+              :rows="6"
+              placeholder="请详细描述您的问题或想法，清晰的表述有助于获得更好的回复"
+              maxlength="2000"
+              show-word-limit
+            />
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="handleCreateDialogClose">取消</el-button>
+          <el-button type="primary" @click="submitNewDiscussion" :loading="submitting">
+            发布讨论
+          </el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive } from 'vue'
+import { ref, computed, reactive, onMounted, watch } from 'vue'
 import { MessageSquare, Search, Eye, ThumbsUp, Plus, X } from 'lucide-vue-next'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { getDiscussions, createDiscussion } from '@/api/discussion'
+import type { DiscussionItem, PageResult } from "@/types/discussion.ts"
+import useUserStore from "@/stores/user.ts";
 
-// 定义类型接口
-interface NestedReply {
+// 定义回复相关类型接口
+interface ReplyItem {
   id: number;
-  author: string;
-  avatar: string;
+  discussionId: number;
+  parentId?: number;
+  userId: number;
   content: string;
-  time: string;
-  isTeacher: boolean;
-  replyTo: string;
+  createTime: string;
+  isDeleted: number;
+  nickName: string;
+  avatarUrl: string;
+  isTeacher: number;
+  replyToName?: string;
+  // 前端UI需要的额外字段
+  showNestedReplies?: boolean;
+  nestedReplies?: ReplyItem[];
 }
 
-interface Reply {
-  id: number;
-  author: string;
-  avatar: string;
-  content: string;
-  time: string;
-  isTeacher: boolean;
-  showNestedReplies: boolean;
-  nestedReplies: NestedReply[];
-}
+// 获取路由参数
+const route = useRoute();
+const courseId = computed(() => route.params.courseId as string);
 
-interface Discussion {
-  id: number;
-  author: string;
-  avatar: string;
-  title: string;
-  content: string;
-  time: string;
-  replies: number;
-  views: number;
-  likes: number;
-  isSolved: boolean;
-}
+const userStore = useUserStore()
 
 // 搜索和筛选
 const searchQuery = ref('')
@@ -218,13 +254,96 @@ const filterType = ref('all')
 
 // 对话框状态
 const replyDialogVisible = ref(false)
-const currentDiscussion = ref<Discussion | null>(null)
+const currentDiscussion = ref<DiscussionItem | null>(null)
 const replyContent = ref('')
 const replyingTo = ref('')
-const currentReplyParent = ref<Reply | null>(null)
+const currentReplyParent = ref<ReplyItem | null>(null)
+
+// 讨论列表和分页
+const discussions = ref<DiscussionItem[]>([])
+const loading = ref(false)
+const pageNum = ref(1)
+const pageSize = ref(10)
+const total = ref(0)
+
+// 新讨论对话框状态
+const createDialogVisible = ref(false)
+const submitting = ref(false)
+const newDiscussion = reactive({
+  title: '',
+  content: ''
+})
+
+// 加载讨论列表
+const loadDiscussions = async () => {
+  loading.value = true
+  try {
+    // 构建查询参数
+    const params: any = {
+      pageNum: pageNum.value,
+      pageSize: pageSize.value,
+      courseId: Number(courseId.value)
+    }
+    
+    // 添加状态筛选
+    if (filterType.value === 'solved') {
+      params.status = 1
+    } else if (filterType.value === 'unsolved') {
+      params.status = 0
+    }
+    
+    // 添加关键词搜索
+    if (searchQuery.value) {
+      params.keyword = searchQuery.value
+    }
+    
+    const res = await getDiscussions(params)
+    // 直接使用后端返回的数据
+    discussions.value = res.list
+    
+    // 设置分页信息
+    total.value = res.total
+  } catch (error) {
+    console.error('获取讨论列表失败:', error)
+    ElMessage.error('获取讨论列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+// 监听筛选和搜索变化
+const handleFilterChange = () => {
+  pageNum.value = 1 // 重置到第一页
+  loadDiscussions()
+}
+
+// 监听搜索关键词变化
+const handleSearchChange = () => {
+  pageNum.value = 1 // 重置到第一页
+  loadDiscussions()
+}
+
+// 监听筛选条件变化
+watch([filterType], () => {
+  handleFilterChange()
+}, { deep: true })
+
+// 监听搜索关键词变化，添加防抖
+let searchTimer: any = null
+watch([searchQuery], () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    handleSearchChange()
+  }, 500)
+}, { deep: true })
+
+// 页面加载时获取数据
+onMounted(() => {
+  loadDiscussions()
+})
 
 // 打开回复对话框
-const openReplyDialog = (discussion: Discussion) => {
+const openReplyDialog = (discussion: DiscussionItem) => {
   currentDiscussion.value = discussion
   replyDialogVisible.value = true
   replyContent.value = ''
@@ -246,9 +365,9 @@ const handleDialogClose = () => {
 }
 
 // 处理嵌套回复
-const handleNestedReply = (reply: Reply | NestedReply, parent: Reply | null = null) => {
-  replyingTo.value = reply.author
-  currentReplyParent.value = parent || (reply as Reply)
+const handleNestedReply = (reply: ReplyItem, parent: ReplyItem | null = null) => {
+  replyingTo.value = reply.nickName
+  currentReplyParent.value = parent || reply
   // 滚动到回复编辑器
   setTimeout(() => {
     document.querySelector('.reply-editor')?.scrollIntoView({ behavior: 'smooth' })
@@ -262,45 +381,12 @@ const cancelNestedReply = () => {
 }
 
 // 切换显示嵌套回复
-const toggleNestedReplies = (reply: Reply) => {
+const toggleNestedReplies = (reply: ReplyItem) => {
   reply.showNestedReplies = !reply.showNestedReplies
 }
 
-// 提交回复
-const submitReply = () => {
-  if (!replyContent.value.trim()) return
-  
-  const newReply: Reply | NestedReply = {
-    id: Date.now(),
-    author: '当前用户', // 应该从用户状态获取
-    avatar: '/placeholder.svg',
-    content: replyContent.value,
-    time: '刚刚',
-    isTeacher: false, // 应该从用户角色获取
-    replyTo: replyingTo.value || '',
-    ...(replyingTo.value ? {} : { nestedReplies: [], showNestedReplies: false })
-  } as Reply | NestedReply
-  
-  if (replyingTo.value && currentReplyParent.value) {
-    // 添加嵌套回复
-    if (!currentReplyParent.value.nestedReplies) {
-      currentReplyParent.value.nestedReplies = []
-    }
-    currentReplyParent.value.nestedReplies.push(newReply as NestedReply)
-    currentReplyParent.value.showNestedReplies = true
-  } else {
-    // 添加顶级回复
-    discussionReplies.value.push(newReply as Reply)
-  }
-  
-  // 重置回复状态
-  replyContent.value = ''
-  replyingTo.value = ''
-  currentReplyParent.value = null
-}
-
 // 模拟数据 - 回复列表
-const discussionReplies = ref<Reply[]>([])
+const discussionReplies = ref<ReplyItem[]>([])
 
 // 加载讨论回复
 const loadDiscussionReplies = (discussionId: number) => {
@@ -309,160 +395,206 @@ const loadDiscussionReplies = (discussionId: number) => {
   discussionReplies.value = [
     {
       id: 101,
-      author: "王教授",
-      avatar: "/placeholder.svg",
+      discussionId: discussionId,
+      userId: 1001,
       content: "关于NumPy数组索引问题，我建议你查看NumPy官方文档中的Advanced Indexing部分。布尔索引确实在大数据集上可能较慢，可以考虑使用numba或dask来优化性能。",
-      time: "1天前",
-      isTeacher: true,
+      createTime: "1天前",
+      isDeleted: 0,
+      nickName: "王教授",
+      avatarUrl: "/placeholder.svg",
+      isTeacher: 1,
       showNestedReplies: false,
       nestedReplies: [
         {
           id: 1001,
-          author: "李明",
-          avatar: "/placeholder.svg",
+          discussionId: discussionId,
+          parentId: 101,
+          userId: 1002,
           content: "感谢您的建议，我会去查看文档。请问有没有好的numba入门资源推荐？",
-          time: "1天前",
-          isTeacher: false,
-          replyTo: "王教授"
+          createTime: "1天前",
+          isDeleted: 0,
+          nickName: "李明",
+          avatarUrl: "/placeholder.svg",
+          isTeacher: 0,
+          replyToName: "王教授"
         },
         {
           id: 1002,
-          author: "王教授",
-          avatar: "/placeholder.svg",
+          discussionId: discussionId,
+          parentId: 101,
+          userId: 1001,
           content: "numba官方文档很好，另外推荐《高性能Python》这本书的相关章节。",
-          time: "23小时前",
-          isTeacher: true,
-          replyTo: "李明"
+          createTime: "23小时前",
+          isDeleted: 0,
+          nickName: "王教授",
+          avatarUrl: "/placeholder.svg",
+          isTeacher: 1,
+          replyToName: "李明"
         }
       ]
     },
     {
       id: 102,
-      author: "张三",
-      avatar: "/placeholder.svg",
+      discussionId: discussionId,
+      userId: 1003,
       content: "我也遇到过类似问题，使用masked_array可能会更高效，特别是在处理缺失值的情况下。",
-      time: "2天前",
-      isTeacher: false,
+      createTime: "2天前",
+      isDeleted: 0,
+      nickName: "张三",
+      avatarUrl: "/placeholder.svg",
+      isTeacher: 0,
       showNestedReplies: false,
       nestedReplies: []
     },
     {
       id: 103,
-      author: "李四",
-      avatar: "/placeholder.svg",
+      discussionId: discussionId,
+      userId: 1004,
       content: "除了性能问题，还要注意布尔索引和花式索引的区别，它们的行为有时会让人困惑。",
-      time: "2天前",
-      isTeacher: false,
+      createTime: "2天前",
+      isDeleted: 0,
+      nickName: "李四",
+      avatarUrl: "/placeholder.svg",
+      isTeacher: 0,
       showNestedReplies: false,
       nestedReplies: []
     }
   ]
 }
 
-// 模拟数据 - TODO: 替换为API调用
-const discussions = ref<Discussion[]>([
-  {
-    id: 1,
-    author: "李明",
-    avatar: "/placeholder.svg",
-    title: "关于NumPy数组索引的问题",
-    content: "我在使用NumPy数组的高级索引时遇到了一些问题，请问如何正确使用布尔索引？在处理大型数据集时，布尔索引似乎工作得很慢。",
-    time: "2天前",
-    replies: 3,
-    views: 56,
-    likes: 7,
-    isSolved: true
-  },
-  {
-    id: 2,
-    author: "张华",
-    avatar: "/placeholder.svg",
-    title: "Pandas DataFrame合并的最佳实践",
-    content: "在处理大型数据集时，有什么推荐的DataFrame合并方法可以提高效率？我目前使用的是merge方法，但处理百万级数据时非常慢。",
-    time: "3天前",
-    replies: 5,
-    views: 89,
-    likes: 12,
-    isSolved: false
-  },
-  {
-    id: 3,
-    author: "王芳",
-    avatar: "/placeholder.svg",
-    title: "数据可视化库的选择",
-    content: "除了Matplotlib和Seaborn，还有哪些Python数据可视化库值得学习？特别是对于需要交互式图表的场景，有什么好的推荐吗？",
-    time: "1周前",
-    replies: 8,
-    views: 145,
-    likes: 23,
-    isSolved: true
-  },
-  {
-    id: 4,
-    author: "赵伟",
-    avatar: "/placeholder.svg",
-    title: "如何处理数据中的异常值",
-    content: "在做数据分析时，如何有效地检测和处理异常值？我尝试过使用Z-score方法，但感觉不太适合我的数据分布。",
-    time: "4天前",
-    replies: 2,
-    views: 67,
-    likes: 5,
-    isSolved: false
-  },
-  {
-    id: 5,
-    author: "刘思",
-    avatar: "/placeholder.svg",
-    title: "Python与R语言在数据分析中的对比",
-    content: "作为一名数据分析师，是否有必要同时掌握Python和R语言？它们各自在哪些场景下更有优势？期待有经验的同学分享。",
-    time: "5天前",
-    replies: 10,
-    views: 203,
-    likes: 31,
-    isSolved: true
-  },
-  {
-    id: 6,
-    author: "陈静",
-    avatar: "/placeholder.svg",
-    title: "如何优化Pandas数据处理速度",
-    content: "在处理大型CSV文件时，Pandas读取和处理速度很慢。有什么方法可以优化这个过程？我听说过Dask，但不确定是否适合我的场景。",
-    time: "2周前",
-    replies: 6,
-    views: 112,
-    likes: 18,
-    isSolved: true
-  },
-])
+// 提交回复
+const submitReply = () => {
+  if (!replyContent.value.trim()) return
+  
+  // 创建新回复对象
+  const newReply: ReplyItem = {
+    id: Date.now(),
+    discussionId: currentDiscussion.value?.id || 0,
+    userId: 0, // 当前用户ID，应从用户状态获取
+    content: replyContent.value,
+    createTime: '刚刚',
+    isDeleted: 0,
+    nickName: '当前用户', // 应该从用户状态获取
+    avatarUrl: '/placeholder.svg',
+    isTeacher: 0, // 应该从用户角色获取
+    replyToName: replyingTo.value || undefined,
+    showNestedReplies: false,
+    nestedReplies: []
+  }
+  
+  if (replyingTo.value && currentReplyParent.value) {
+    // 设置父回复ID
+    newReply.parentId = currentReplyParent.value.id
+    
+    // 添加嵌套回复
+    if (!currentReplyParent.value.nestedReplies) {
+      currentReplyParent.value.nestedReplies = []
+    }
+    currentReplyParent.value.nestedReplies.push(newReply)
+    currentReplyParent.value.showNestedReplies = true
+  } else {
+    // 添加顶级回复
+    discussionReplies.value.push(newReply)
+  }
+  
+  // 重置回复状态
+  replyContent.value = ''
+  replyingTo.value = ''
+  currentReplyParent.value = null
+}
 
 // 根据筛选条件过滤讨论
 const filteredDiscussions = computed(() => {
-  let result = discussions.value
-
-  // 搜索关键词
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    result = result.filter(discussion => 
-      discussion.title.toLowerCase().includes(query) ||
-      discussion.content.toLowerCase().includes(query) ||
-      discussion.author.toLowerCase().includes(query)
-    )
-  }
-
-  // 根据类型筛选
-  if (filterType.value === 'solved') {
-    result = result.filter(discussion => discussion.isSolved)
-  } else if (filterType.value === 'unsolved') {
-    result = result.filter(discussion => !discussion.isSolved)
-  }
-
-  return result
+  return discussions.value
 })
+
+// 打开发起讨论对话框
+const openCreateDialog = () => {
+  createDialogVisible.value = true
+  // 重置表单
+  newDiscussion.title = ''
+  newDiscussion.content = ''
+}
+
+// 处理关闭发起讨论对话框
+const handleCreateDialogClose = () => {
+  createDialogVisible.value = false
+}
+
+// 提交新讨论
+const submitNewDiscussion = async () => {
+  // 表单验证
+  if (!newDiscussion.title.trim()) {
+    ElMessage.warning('请输入讨论标题')
+    return
+  }
+  
+  if (!newDiscussion.content.trim()) {
+    ElMessage.warning('请输入讨论内容')
+    return
+  }
+  
+  submitting.value = true
+  try {
+    // 调用创建讨论API
+    await createDiscussion({
+      courseId: Number(courseId.value),
+      userId: userStore.userInfo.id,
+      title: newDiscussion.title,
+      content: newDiscussion.content
+    })
+    
+    // 关闭对话框
+    createDialogVisible.value = false
+    
+    // 提示成功
+    ElMessage.success('讨论发布成功')
+    
+    // 重新加载讨论列表
+    loadDiscussions()
+  } catch (error) {
+    console.error('发布讨论失败:', error)
+    ElMessage.error('发布讨论失败，请稍后再试')
+  } finally {
+    submitting.value = false
+  }
+}
 </script>
+
+<style>
+/* 全局样式，不使用scoped，确保能覆盖Element Plus的样式 */
+.el-overlay {
+  overflow: hidden !important;
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000 !important;
+}
+
+body.el-popup-parent--hidden {
+  overflow: hidden !important;
+  position: static !important;
+  width: auto !important;
+  padding-right: 0 !important;
+}
+
+.el-overlay-dialog {
+  overflow: hidden !important;
+  height: auto !important;
+  max-height: 100vh !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+</style>
 
 <style scoped>
 .discussion-container {
-  max-width: 1200px;
+  max-width: 1600px;
+  min-width: 1200px;
   margin: 0 auto;
   padding: 30px 20px;
 }
@@ -618,24 +750,28 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: -30px; /* 向上偏移，考虑顶栏 */
+  margin: 0;
+}
+
+:deep(.el-dialog) {
+  margin: 0 auto !important;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  position: relative !important;
+  transform: none !important;
+  top: 0 !important;
 }
 
 .discussion-dialog-modal {
   overflow: hidden;
 }
 
-:deep(.el-dialog) {
-  margin: 0 auto;
-  max-height: calc(100vh - 60px); /* 减去顶栏高度 */
-  display: flex;
-  flex-direction: column;
-}
-
 :deep(.el-dialog__body) {
   overflow-y: auto;
   flex: 1;
   padding: 20px;
+  max-height: calc(90vh - 120px); /* 减去头部和尾部的高度 */
 }
 
 .reply-dialog-content {
@@ -648,7 +784,8 @@ h2 {
   padding: 20px;
   border-radius: 8px;
   background-color: var(--el-fill-color-light);
-  margin-bottom: 10px;
+  margin-bottom: 16px;
+  position: relative; /* 方便定位内部元素 */
 }
 
 .post-header {
@@ -665,6 +802,11 @@ h2 {
 
 .post-content {
   line-height: 1.6;
+  font-size: 15px;
+  color: var(--el-text-color-primary);
+  max-height: 300px; /* 设置最大高度，超出部分自动滚动 */
+  overflow-y: auto;
+  padding-right: 5px;
 }
 
 .post-time {
@@ -682,7 +824,7 @@ h2 {
 }
 
 .replies-list {
-  max-height: 300px;
+  max-height: 400px; /* 增加回复列表的最大高度 */
   overflow-y: auto;
   padding-right: 10px;
 }
@@ -733,25 +875,34 @@ h2 {
   margin-right: 5px;
 }
 
+/* 回复编辑器区域 */
 .reply-editor {
   margin-top: 20px;
   padding-top: 20px;
   border-top: 1px solid var(--el-border-color);
+  min-height: 180px; /* 设置最小高度确保有足够的空间 */
 }
 
 .reply-editor h4 {
   font-size: 16px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .editor-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 15px;
 }
 
 @media (max-width: 768px) {
+  /* 调整移动设备上的样式 */
+  .discussion-container {
+    min-width: auto;
+    width: 100%;
+    padding: 15px;
+  }
+  
   .discussion-header, .filter-toolbar {
     flex-direction: column;
     align-items: stretch;
@@ -765,8 +916,43 @@ h2 {
     margin-top: 15px;
   }
   
+  /* 移动设备上的对话框样式 */
+  :deep(.el-dialog) {
+    width: 95% !important;
+    margin: 0 auto;
+    max-height: 80vh !important;
+  }
+  
+  :deep(.el-dialog__body) {
+    max-height: 60vh !important;
+    padding: 15px;
+  }
+  
   .replies-list {
     max-height: 300px;
   }
+}
+
+/* 发起讨论对话框 */
+.create-discussion-dialog {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+
+.create-discussion-content {
+  padding: 10px;
+  width: 100%;
+}
+
+:deep(.el-dialog__body) {
+  padding: 20px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 </style> 
