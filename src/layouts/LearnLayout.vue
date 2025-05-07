@@ -72,7 +72,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, provide } from 'vue'
+import { ref, computed, watch, provide, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { 
   ArrowLeft, ArrowRight, BookOpen, ChevronLeft, 
@@ -103,7 +103,6 @@ provide('courseInfo', courseInfo)
 const route = useRoute()
 const router = useRouter()
 const courseId = computed(() => route.params.courseId as string)
-const activeTab = ref('materials')
 
 // 从路由中获取当前标签页
 const tabFromPath = computed(() => {
@@ -113,6 +112,9 @@ const tabFromPath = computed(() => {
   if (path.includes('/live')) return 'live'
   return 'materials'
 })
+
+// 使用tabFromPath的计算值初始化activeTab
+const activeTab = ref(tabFromPath.value)
 
 // 监听路由变化更新当前标签页
 watch(tabFromPath, (newValue) => {
