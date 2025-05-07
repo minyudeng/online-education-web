@@ -231,9 +231,12 @@ import { getCourseList } from '@/api/course'
 import type { CoursePageVO } from '@/types/course'
 import { useRouter } from 'vue-router'
 import type { FormInstance, FormRules } from 'element-plus'
+import useUserStore from "@/stores/user.ts";
 
 // 路由
 const router = useRouter()
+const userStore = useUserStore()
+
 
 // 搜索和筛选状态
 const searchQuery = ref('')
@@ -341,7 +344,7 @@ const loadCourses = async () => {
     const result = await getCourseList({
       current: 1,
       size: 100,
-      teacherId: -1 // 使用-1表示当前登录的教师，后端会处理
+      teacherId: userStore.userInfo.id
     })
     
     if (result && result.list) {
