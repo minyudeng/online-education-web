@@ -22,3 +22,17 @@ export const createDiscussion = (data: {
 }) => {
     return request.post<any>(BASH_URL, data)
 }
+
+export const viewDiscussion = (params: {
+    discussionId: number;
+    userId?: number;
+}) => {
+    return request.post<Boolean>(BASH_URL+"/view", undefined, {params})
+}
+
+export const likeDiscussion = (params: {
+    discussionId: number;
+    userId?: number;
+}) => {
+    return request.post<Boolean>(BASH_URL+"/like", undefined, {params})
+}

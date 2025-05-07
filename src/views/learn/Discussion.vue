@@ -55,8 +55,8 @@
                 <Eye class="icon-sm" />
                 <span>{{ discussion.viewCount }} 浏览</span>
               </div>
-              <div class="meta-item">
-                <ThumbsUp class="icon-sm" />
+              <div class="meta-item" @click.stop="handleLike(discussion)" :class="{ 'liked': discussion.isLiked }">
+                <ThumbsUp class="icon-sm like-icon" />
                 <span>{{ discussion.likeCount }} 点赞</span>
               </div>
             </div>
@@ -97,6 +97,18 @@
           </div>
           <div class="post-content">
             <p>{{ currentDiscussion.content }}</p>
+          </div>
+          
+          <!-- 添加点赞按钮 -->
+          <div class="post-actions">
+            <div 
+              class="like-button" 
+              @click="handleLike(currentDiscussion)" 
+              :class="{ 'liked': currentDiscussion.isLiked }"
+            >
+              <ThumbsUp class="icon-md like-icon" />
+              <span>{{ currentDiscussion.likeCount }} 点赞</span>
+            </div>
           </div>
         </div>
         
@@ -220,7 +232,7 @@ import { ref, computed, reactive, onMounted, watch } from 'vue'
 import { MessageSquare, Search, Eye, ThumbsUp, Plus, X } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getDiscussions, createDiscussion } from '@/api/discussion'
+import { getDiscussions, createDiscussion, viewDiscussion, likeDiscussion } from '@/api/discussion'
 import type { DiscussionItem, PageResult } from "@/types/discussion.ts"
 import useUserStore from "@/stores/user.ts";
 
@@ -298,7 +310,8 @@ const loadDiscussions = async () => {
     }
     
     const res = await getDiscussions(params)
-    // 直接使用后端返回的数据
+    
+    // 直接使用后端返回的数据，后端已经返回isLiked字段
     discussions.value = res.list
     
     // 设置分页信息
@@ -343,12 +356,22 @@ onMounted(() => {
 })
 
 // 打开回复对话框
-const openReplyDialog = (discussion: DiscussionItem) => {
+const openReplyDialog = async (discussion: DiscussionItem) => {
   currentDiscussion.value = discussion
   replyDialogVisible.value = true
   replyContent.value = ''
   replyingTo.value = ''
   currentReplyParent.value = null
+  
+  // 记录用户查看讨论
+  try {
+    await viewDiscussion({
+      discussionId: discussion.id,
+      userId: userStore.userInfo.id
+    })
+  } catch (error) {
+    console.error('记录查看讨论失败:', error)
+  }
   
   // 这里应该从API获取讨论的回复
   // 目前使用模拟数据
@@ -559,6 +582,41 @@ const submitNewDiscussion = async () => {
     submitting.value = false
   }
 }
+
+// 处理点赞
+const handleLike = async (discussion: DiscussionItem) => {
+  try {
+    // 禁用点赞按钮，防止重复点击
+    const currentIsLiked = discussion.isLiked
+    
+    // 乐观更新UI
+    if (currentIsLiked) {
+      discussion.likeCount = Math.max(0, discussion.likeCount - 1)
+    } else {
+      discussion.likeCount++
+    }
+    discussion.isLiked = !currentIsLiked
+    
+    // 调用API
+    await likeDiscussion({
+      discussionId: discussion.id,
+      userId: userStore.userInfo.id
+    })
+    
+    // 如果API调用成功，状态已经更新，不需要其他操作
+  } catch (error) {
+    console.error('点赞操作失败:', error)
+    ElMessage.error('点赞操作失败')
+    
+    // 恢复原状态（API失败回滚）
+    if (discussion.isLiked) {
+      discussion.likeCount = Math.max(0, discussion.likeCount - 1)
+    } else {
+      discussion.likeCount++
+    }
+    discussion.isLiked = !discussion.isLiked
+  }
+}
 </script>
 
 <style>
@@ -731,6 +789,25 @@ h2 {
   gap: 5px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.meta-item:hover {
+  color: var(--el-color-primary);
+}
+
+.meta-item.liked {
+  color: var(--el-color-danger);
+}
+
+.like-icon {
+  transition: transform 0.3s ease;
+}
+
+.liked .like-icon {
+  transform: scale(1.2);
+  fill: var(--el-color-danger);
 }
 
 .icon-sm {
@@ -954,5 +1031,36 @@ h2 {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+}
+
+/* 点赞按钮样式 */
+.post-actions {
+  display: flex;
+  margin-top: 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  padding-top: 16px;
+}
+
+.like-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.like-button:hover {
+  background-color: var(--el-fill-color-light);
+}
+
+.like-button.liked {
+  color: var(--el-color-danger);
+}
+
+.icon-md {
+  width: 18px;
+  height: 18px;
 }
 </style> 

@@ -12,6 +12,7 @@ export interface DiscussionItem {
     createTime: string;
     nickName: string;
     avatarUrl: string;
+    isLiked: boolean; // 用户是否点赞（前端状态）
 }
 
 export interface PageResult<T> {
