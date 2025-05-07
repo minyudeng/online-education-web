@@ -101,7 +101,10 @@
                   <p class="attachment-meta">{{ formatAttachmentSize(attachment.fileSize) }}</p>
                 </div>
               </div>
-              <el-button type="primary" :icon="Download" circle @click="downloadAttachment(attachment.fileUrl, attachment.fileName)"></el-button>
+              <div class="attachment-actions">
+                <el-button type="primary" :icon="Eye" circle @click="openAttachment(attachment.fileUrl)"></el-button>
+                <el-button type="primary" :icon="Download" circle @click="downloadAttachment(attachment.fileUrl, attachment.fileName)"></el-button>
+              </div>
             </div>
           </div>
         </div>
@@ -126,7 +129,7 @@
 import {ref, computed, watch, onMounted, h} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { 
-  Check, ChevronRight, Download, FileText,
+  Check, ChevronRight, Download, FileText, Eye,
   Pause, Play, Settings, Volume2,
   FileCog, Package, Video as VideoIcon, Image as ImageIcon, Table, FileCode
 } from 'lucide-vue-next'
@@ -536,6 +539,11 @@ const truncateFileName = (fileName: string): string => {
   return fileName || '';
 }
 
+// 打开附件
+const openAttachment = (url: string) => {
+  window.open(url, '_blank')
+}
+
 onMounted(()=>{
   fetchCourse().then(() => {
     // 课程加载完成后，如果URL中没有section参数，则默认选择第一章第一节
@@ -893,6 +901,11 @@ onMounted(()=>{
   color: var(--el-text-color-secondary);
   margin: 0;
   margin-top: 4px;
+}
+
+.attachment-actions {
+  display: flex;
+  gap: 10px;
 }
 
 .transcript-container {

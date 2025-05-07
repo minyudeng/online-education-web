@@ -13,6 +13,8 @@ export enum FileBizType {
   USER_AVATAR = 'user_avatar',
   // 教学资料
   COURSE_ATTACHMENT = 'course_attachment',
+  // 作业附件
+  ASSIGNED_ATTACHMENT = 'assignment_attachment',
   // 通用文件
   COMMON = 'common'
 }

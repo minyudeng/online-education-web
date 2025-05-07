@@ -103,7 +103,6 @@
               <el-button 
                 v-if="row.status === 'pending'" 
                 type="primary" 
-                plain 
                 size="small"
                 @click="openGradeDialog(row)"
               >
@@ -136,10 +135,25 @@
           
           <div v-if="currentSubmission.attachmentIds" class="submission-attachments">
             <div class="attachments-label">附件:</div>
-            <div class="attachments-list">
-              <el-tag v-for="id in currentSubmission.attachmentIds.split(',')" :key="id">
-                附件 {{ id }}
-              </el-tag>
+            <div class="attachment-list">
+              <div v-for="(url, index) in parseAttachments(currentSubmission.attachmentIds)" :key="index" class="attachment-item">
+                <div class="attachment-info">
+                  <div class="file-icon-container">
+                    <component :is="getFileIcon(`附件${index+1}`)" />
+                  </div>
+                  <div class="file-details">
+                    <p class="file-name">附件 {{ index + 1 }}</p>
+                  </div>
+                </div>
+                <div class="attachment-actions">
+                  <el-button text circle @click="openAttachment(url)">
+                    <eye class="action-icon" />
+                  </el-button>
+                  <el-button text circle @click="downloadAttachment(url, `附件${index+1}`)">
+                    <download class="action-icon" />
+                  </el-button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -197,10 +211,25 @@
           
           <div v-if="currentSubmission.attachmentIds" class="submission-attachments">
             <div class="attachments-label">附件:</div>
-            <div class="attachments-list">
-              <el-tag v-for="id in currentSubmission.attachmentIds.split(',')" :key="id">
-                附件 {{ id }}
-              </el-tag>
+            <div class="attachment-list">
+              <div v-for="(url, index) in parseAttachments(currentSubmission.attachmentIds)" :key="index" class="attachment-item">
+                <div class="attachment-info">
+                  <div class="file-icon-container">
+                    <component :is="getFileIcon(`附件${index+1}`)" />
+                  </div>
+                  <div class="file-details">
+                    <p class="file-name">附件 {{ index + 1 }}</p>
+                  </div>
+                </div>
+                <div class="attachment-actions">
+                  <el-button text circle @click="openAttachment(url)">
+                    <eye class="action-icon" />
+                  </el-button>
+                  <el-button text circle @click="downloadAttachment(url, `附件${index+1}`)">
+                    <download class="action-icon" />
+                  </el-button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -234,8 +263,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, reactive } from 'vue'
-import { ArrowLeft, Eye, FileText } from 'lucide-vue-next'
+import { ref, onMounted, reactive, h } from 'vue'
+import { ArrowLeft, Eye, FileText, Download, File, ImageIcon, FileCode, Table, Package, Video } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getAssignmentDetail } from '@/api/assignment'
@@ -316,6 +345,69 @@ const getStatusType = (status: number) => {
     case 2: return 'danger'
     default: return 'info'
   }
+}
+
+// 解析附件字符串
+const parseAttachments = (attachmentIds?: string) => {
+  if (!attachmentIds) return []
+  return attachmentIds.split(',')
+}
+
+// 获取文件图标
+const getFileIcon = (fileName: string) => {
+  const extension = fileName.split('.').pop()?.toLowerCase()
+  
+  switch (extension) {
+    case 'pdf':
+      return h(FileText, { color: '#E74C3C', size: 28 })
+    case 'doc':
+    case 'docx':
+      return h(FileText, { color: '#3498DB', size: 28 })
+    case 'ppt':
+    case 'pptx':
+      return h(File, { color: '#E67E22', size: 28 })
+    case 'xls':
+    case 'xlsx':
+      return h(Table, { color: '#27AE60', size: 28 })
+    case 'zip':
+    case 'rar':
+      return h(Package, { color: '#9B59B6', size: 28 })
+    case 'jpg':
+    case 'jpeg':
+    case 'png':
+      return h(ImageIcon, { color: '#1ABC9C', size: 28 })
+    case 'mp4':
+    case 'mov':
+    case 'avi':
+      return h(Video, { color: '#F39C12', size: 28 })
+    default:
+      return h(FileCode, { color: '#95A5A6', size: 28 })
+  }
+}
+
+// 下载附件
+const downloadAttachment = (url: string, fileName: string) => {
+  try {
+    // 创建下载链接
+    const a = document.createElement('a')
+    a.href = url
+    a.download = fileName
+    a.target = '_blank' // 在新标签页打开，避免跨域问题
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    
+    // 提示用户
+    ElMessage.success(`正在下载: ${fileName}`)
+  } catch (error) {
+    console.error('下载文件失败:', error)
+    ElMessage.error('下载文件失败')
+  }
+}
+
+// 打开附件
+const openAttachment = (url: string) => {
+  window.open(url, '_blank')
 }
 
 // 查看提交详情
@@ -528,10 +620,58 @@ const submitGrade = async () => {
   min-height: 60px;
 }
 
-.attachments-list {
+/* 附件相关样式 */
+.attachment-list {
   display: flex;
+  flex-direction: column;
   gap: 8px;
-  flex-wrap: wrap;
+}
+
+.attachment-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  background-color: #fafafa;
+}
+
+.attachment-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.file-icon-container {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+}
+
+.file-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.file-name {
+  font-weight: 500;
+  margin: 0;
+}
+
+.attachment-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.action-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .grade-score {

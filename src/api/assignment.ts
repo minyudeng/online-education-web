@@ -42,6 +42,18 @@ export const getSubmissionDetail = (submissionId: number) => {
   return request.get<SubmissionVO>(`/course/assignment/submission/${submissionId}`)
 }
 
+// 提交作业
+export interface SubmitAssignmentDTO {
+  assignmentId: number
+  userId: number
+  content?: string
+  attachmentIds?: string
+}
+
+export const submitAssignment = (data: SubmitAssignmentDTO) => {
+  return request.post<number>('/course/assignment/submit', data)
+}
+
 // 批改作业
 export interface GradeSubmissionDTO {
   id: number

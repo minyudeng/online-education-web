@@ -35,7 +35,7 @@
             </div>
             
             <div class="card-footer">
-              <el-button type="primary" :class="{ 'success-button': assignment.status === 'graded' }">
+              <el-button type="primary" :class="{ 'success-button': assignment.status === 'graded' }" @click="handleButtonClick(assignment)">
                 {{ assignment.status === 'not_submitted' ? '提交作业' : '查看详情' }}
               </el-button>
             </div>
@@ -43,22 +43,171 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <!-- 查看作业详情弹窗 -->
+    <el-dialog
+      v-model="detailDialogVisible"
+      title="作业详情"
+      width="600px"
+      destroy-on-close
+    >
+      <div v-if="currentAssignment" class="assignment-detail">
+        <div class="detail-header">
+          <h3>{{ currentAssignment.title }}</h3>
+          <el-tag :type="getTagType(currentAssignment.status)" size="small">
+            {{ getStatusText(currentAssignment.status) }}
+          </el-tag>
+        </div>
+        
+        <div class="detail-section">
+          <h4>作业说明</h4>
+          <p>{{ currentAssignment.description }}</p>
+        </div>
+        
+        <div class="detail-section">
+          <h4>截止日期</h4>
+          <p>{{ currentAssignment.deadline }}</p>
+        </div>
+        
+        <div v-if="currentAssignment.submissionId" class="detail-section">
+          <h4>提交信息</h4>
+          <p v-if="submissionDetail.content" class="submission-content">{{ submissionDetail.content }}</p>
+          
+          <div v-if="submissionDetail.attachmentIds" class="attachment-list">
+            <h5>提交的附件</h5>
+            <div class="attachments">
+              <div v-for="(attachment, index) in parseAttachments(submissionDetail.attachmentIds)" :key="index" class="attachment-item">
+                <Paperclip class="icon-sm" />
+                <a :href="attachment" target="_blank">附件{{ index + 1 }}</a>
+              </div>
+            </div>
+          </div>
+          
+          <div v-if="currentAssignment.score !== undefined" class="score-section">
+            <h5>成绩: {{ currentAssignment.score }}</h5>
+          </div>
+          
+          <div v-if="currentAssignment.feedback" class="feedback-section">
+            <h5>教师反馈:</h5>
+            <p>{{ currentAssignment.feedback }}</p>
+          </div>
+        </div>
+      </div>
+    </el-dialog>
+
+    <!-- 提交作业弹窗 -->
+    <el-dialog
+      v-model="submitDialogVisible"
+      title="提交作业"
+      width="600px"
+      destroy-on-close
+    >
+      <div v-if="currentAssignment" class="submit-form">
+        <div class="assignment-info">
+          <h3>{{ currentAssignment.title }}</h3>
+          <el-tag :type="getTagType(currentAssignment.status)" size="small" class="status-tag">
+            {{ getStatusText(currentAssignment.status) }}
+          </el-tag>
+        </div>
+        
+        <div class="detail-section">
+          <h4>作业说明</h4>
+          <div class="assignment-description">
+            {{ currentAssignment.description }}
+          </div>
+        </div>
+        
+        <div class="detail-section">
+          <h4>截止日期</h4>
+          <p class="deadline-info">
+            <Calendar class="icon-sm" />
+            <span>{{ currentAssignment.deadline }}</span>
+          </p>
+        </div>
+        
+        <el-divider content-position="left">提交你的作业</el-divider>
+        
+        <el-form :model="submitForm" label-position="top">
+          <el-form-item label="作业内容">
+            <el-input
+              v-model="submitForm.content"
+              type="textarea"
+              :rows="6"
+              placeholder="请输入你的作业内容..."
+            />
+          </el-form-item>
+          
+          <el-form-item label="添加附件">
+            <el-upload
+              v-model:file-list="fileList"
+              :http-request="handleCustomUpload"
+              :on-remove="handleFileRemove"
+              :before-upload="beforeFileUpload"
+              multiple
+            >
+              <el-button type="primary">
+                <Upload class="icon-sm" /> 上传附件
+              </el-button>
+              <template #tip>
+                <div class="upload-tip">
+                  支持上传文档、图片等多种格式的文件，单个文件不超过10MB
+                </div>
+              </template>
+            </el-upload>
+          </el-form-item>
+        </el-form>
+        
+        <div class="dialog-footer">
+          <el-button @click="submitDialogVisible = false">取消</el-button>
+          <el-button 
+            type="primary" 
+            :loading="submitting" 
+            @click="handleSubmitAssignment"
+          >
+            提交作业
+          </el-button>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import {computed, onMounted, ref} from 'vue'
-import { Calendar, FileText } from 'lucide-vue-next'
+import { Calendar, FileText, Paperclip, Upload } from 'lucide-vue-next'
 import type { AssignmentForStudentVO } from '@/types/assignment'
-import {getStudentAssignment} from "@/api/assignment.ts";
-import useUserStore from "@/stores/user.ts";
-import {useRoute} from "vue-router";
+import { getStudentAssignment, getSubmissionDetail, submitAssignment as submitAssignmentApi, type SubmitAssignmentDTO } from "@/api/assignment"
+import { uploadFile, FileBizType } from "@/api/upload"
+import useUserStore from "@/stores/user"
+import {useRoute} from "vue-router"
+import type { SubmissionVO } from '@/types/assignment'
+import type { UploadFile, UploadUserFile, UploadRequestOptions } from 'element-plus'
+import { ElMessage } from 'element-plus'
 
 const route = useRoute()
-
 const userStore = useUserStore()
 const courseId = computed(() => route.params.courseId)
 const assignments = ref<AssignmentForStudentVO[]>([])
+
+// 弹窗控制
+const detailDialogVisible = ref(false)
+const submitDialogVisible = ref(false)
+const currentAssignment = ref<AssignmentForStudentVO | null>(null)
+const submissionDetail = ref<SubmissionVO>({} as SubmissionVO)
+
+// 提交作业表单
+const submitForm = ref<{
+  content: string
+  attachmentIds: string[]
+  files: { file: File, url: string | null }[]
+}>({
+  content: '',
+  attachmentIds: [],
+  files: []
+})
+const fileList = ref<UploadUserFile[]>([])
+const submitting = ref(false)
+const uploadingFile = ref(false)
 
 // 状态文本转换函数
 const getStatusText = (status: string) => {
@@ -102,6 +251,159 @@ const fetchAssignments = async () => {
     assignments.value = res
   } catch (error) {
     console.error('获取作业列表失败:', error)
+  }
+}
+
+// 处理按钮点击
+const handleButtonClick = async (assignment: AssignmentForStudentVO) => {
+  currentAssignment.value = assignment
+  
+  if (assignment.status === 'not_submitted') {
+    // 打开提交作业弹窗
+    submitDialogVisible.value = true
+    resetSubmitForm()
+  } else {
+    // 打开查看详情弹窗
+    detailDialogVisible.value = true
+    
+    // 如果有提交记录，获取提交详情
+    if (assignment.submissionId) {
+      try {
+        const res = await getSubmissionDetail(assignment.submissionId)
+        submissionDetail.value = res
+      } catch (error) {
+        console.error('获取提交详情失败:', error)
+      }
+    }
+  }
+}
+
+// 解析附件字符串
+const parseAttachments = (attachmentIds?: string) => {
+  if (!attachmentIds) return []
+  return attachmentIds.split(',')
+}
+
+// 重置提交表单
+const resetSubmitForm = () => {
+  submitForm.value = {
+    content: '',
+    attachmentIds: [],
+    files: []
+  }
+  fileList.value = []
+}
+
+// 文件上传前验证
+const beforeFileUpload = (file: File) => {
+  const maxSize = 10 * 1024 * 1024 // 10MB
+  if (file.size > maxSize) {
+    ElMessage.error('文件大小不能超过10MB')
+    return false
+  }
+  return true
+}
+
+// 自定义上传处理函数
+const handleCustomUpload = async (options: UploadRequestOptions) => {
+  const { file } = options
+  if (!(file instanceof File)) {
+    console.error('不是有效的文件')
+    ElMessage.error('不是有效的文件')
+    return
+  }
+  
+  // 添加到待上传文件列表中
+  submitForm.value.files.push({ file, url: null })
+  
+  // 注意：这里只是保存文件，稍后在提交时统一上传
+  options.onSuccess && options.onSuccess({})
+}
+
+// 移除文件回调
+const handleFileRemove = (file: UploadFile) => {
+  const index = fileList.value.findIndex(item => item.uid === file.uid)
+  if (index !== -1) {
+    fileList.value.splice(index, 1)
+    
+    // 同时从文件列表中移除
+    if (submitForm.value.files.length > index) {
+      submitForm.value.files.splice(index, 1)
+      
+      // 如果已经有上传完成的文件，同时从attachmentIds中移除
+      if (submitForm.value.attachmentIds.length > index) {
+        submitForm.value.attachmentIds.splice(index, 1)
+      }
+    }
+  }
+}
+
+// 处理作业提交
+const handleSubmitAssignment = async () => {
+  if (!currentAssignment.value) return
+  
+  // 验证表单
+  if (!submitForm.value.content && submitForm.value.files.length === 0) {
+    ElMessage.warning('请输入作业内容或上传附件')
+    return
+  }
+  
+  submitting.value = true
+  uploadingFile.value = true
+  
+  try {
+    // 1. 先上传所有附件
+    let attachmentUrls: string[] = []
+    
+    if (submitForm.value.files.length > 0) {
+      const uploadPromises = submitForm.value.files.map(async (fileItem) => {
+        if (!fileItem.url) { // 只上传未上传过的文件
+          try {
+            // 使用FileBizType.ASSIGNED_ATTACHMENT类型上传
+            const response = await uploadFile(fileItem.file, FileBizType.ASSIGNED_ATTACHMENT)
+            fileItem.url = response.url
+            return response.url
+          } catch (error) {
+            console.error('文件上传失败', error)
+            throw new Error(`文件 ${fileItem.file.name} 上传失败`)
+          }
+        }
+        return fileItem.url
+      })
+      
+      try {
+        const results = await Promise.all(uploadPromises)
+        attachmentUrls = results.filter(url => url !== null) as string[]
+      } catch (error) {
+        ElMessage.error('部分文件上传失败，请重试')
+        submitting.value = false
+        uploadingFile.value = false
+        return
+      }
+    }
+    
+    uploadingFile.value = false
+    
+    // 2. 提交作业
+    const data: SubmitAssignmentDTO = {
+      assignmentId: currentAssignment.value.assignmentId,
+      userId: Number(userStore.userInfo.id),
+      content: submitForm.value.content,
+      attachmentIds: attachmentUrls.join(',')
+    }
+    
+    await submitAssignmentApi(data)
+    ElMessage.success('作业提交成功')
+    submitDialogVisible.value = false
+    
+    // 3. 重新获取作业列表
+    await fetchAssignments()
+  } catch (error) {
+    console.error('提交作业失败:', error)
+    ElMessage.error('提交作业失败，请重试')
+  } finally {
+    submitting.value = false
+    uploadingFile.value = false
   }
 }
 
@@ -253,5 +555,105 @@ h2 {
 .success-button {
   background-color: var(--el-color-success);
   border-color: var(--el-color-success);
+}
+
+/* 弹窗样式 */
+.assignment-detail, .submit-form {
+  padding: 10px;
+}
+
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.detail-header h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.detail-section {
+  margin-bottom: 20px;
+}
+
+.detail-section h4 {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+  color: var(--el-text-color-regular);
+}
+
+.detail-section h5 {
+  margin: 10px 0 8px 0;
+  font-size: 14px;
+}
+
+.attachment-list {
+  margin-top: 10px;
+}
+
+.attachment-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+
+.score-section, .feedback-section {
+  margin-top: 15px;
+}
+
+.assignment-info {
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.assignment-info h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.assignment-description {
+  background-color: var(--el-fill-color-light);
+  border-radius: 6px;
+  padding: 16px;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-line;
+  margin-bottom: 10px;
+}
+
+.deadline-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--el-text-color-primary);
+}
+
+.status-tag {
+  margin-left: 10px;
+}
+
+.dialog-footer {
+  margin-top: 20px;
+  text-align: right;
+}
+
+.upload-tip {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-top: 5px;
+}
+
+/* 提交内容样式 */
+.submission-content {
+  white-space: pre-line;
+  background-color: var(--el-fill-color-light);
+  padding: 10px;
+  border-radius: 4px;
 }
 </style> 
