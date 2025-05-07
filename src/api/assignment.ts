@@ -1,5 +1,5 @@
 import request from '@/utils/request.ts'
-import type { AssignmentDTO, AssignmentVO, SubmissionVO } from "@/types/assignment.ts"
+import type {AssignmentDTO, AssignmentForStudentVO, AssignmentVO, SubmissionVO} from "@/types/assignment.ts"
 
 // 创建作业
 export const createAssignment = (assignment: AssignmentDTO) => {
@@ -19,11 +19,6 @@ export const deleteAssignment = (id: number) => {
 // 获取作业详情
 export const getAssignmentDetail = (id: number) => {
   return request.get<AssignmentVO>(`/course/assignment/${id}`)
-}
-
-// 获取课程下的作业列表
-export const getAssignmentsByCourse = (courseId: number) => {
-  return request.get<AssignmentVO[]>(`/course/assignment/course/${courseId}`)
 }
 
 // 获取教师的所有作业
@@ -56,4 +51,9 @@ export interface GradeSubmissionDTO {
 
 export const gradeSubmission = (data: GradeSubmissionDTO) => {
   return request.post<boolean>('/course/assignment/grade', data)
-} 
+}
+
+export const getStudentAssignment = (courseId: number, studentId: number) => {
+  return request.get<AssignmentForStudentVO[]>(`/course/assignment`,
+      {courseId, studentId})
+}

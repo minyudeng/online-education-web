@@ -4,7 +4,6 @@
 export interface AssignmentDTO {
   id?: number;
   courseId: number;
-  sectionId?: number;
   title: string;
   description: string;
   startTime?: string;
@@ -19,7 +18,6 @@ export interface AssignmentVO {
   id: number;
   courseId: number;
   courseName: string;
-  sectionId?: number;
   title: string;
   description: string;
   startTime: string;
@@ -49,4 +47,18 @@ export interface SubmissionVO {
   status: string;
   submittedAt: string;
   gradedAt?: string;
-} 
+}
+
+/**
+ * 作业给学生展示视图对象
+ */
+export interface AssignmentForStudentVO {
+  assignmentId: number;
+  submissionId?: number;
+  title: string;
+  description?: string;
+  deadline?: string;
+  status: string;
+  score?: number;
+  feedback?: string;
+}
