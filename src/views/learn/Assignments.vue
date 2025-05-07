@@ -4,7 +4,7 @@
     <p class="section-description">完成课程作业和测试，巩固所学知识</p>
     
     <el-row :gutter="20" class="assignments-grid">
-      <el-col v-for="assignment in assignments" :key="assignment.assignmentId" :xs="12" :sm="12" :md="12" :lg="8" :xl="6">
+      <el-col v-for="assignment in assignments" :key="assignment.assignmentId" :xs="24" :sm="24" :md="12" :lg="8" :xl="6">
         <el-card class="assignment-card" :class="{ 'completed-card': assignment.status === 'graded' }">
           <div class="card-content">
             <div class="info-section">
@@ -414,7 +414,8 @@ onMounted(() => {
 
 <style scoped>
 .assignments-container {
-  max-width: 1200px;
+  max-width: 1600px;
+  min-width: 1200px;
   margin: 0 auto;
   padding: 30px 20px;
 }
@@ -435,13 +436,13 @@ h2 {
 
 .el-col {
   padding-bottom: 25px;
-  height: 300px;
+  height: auto;
   display: flex;
 }
 
 .assignment-card {
   width: 100%;
-  min-width: 460px;
+  min-width: auto;
   height: 100%;
   border-radius: 8px;
   transition: all 0.3s ease;
