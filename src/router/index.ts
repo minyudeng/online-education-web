@@ -101,6 +101,12 @@ const router = createRouter({
           name: 'courseReview',
           component: () => import('../views/admin/course/Course.vue'),
           meta: { title: '课程管理' }
+        },
+        {
+          path: 'course/category',
+          name: 'courseCategory',
+          component: () => import('../views/admin/course/CategoryManage.vue'),
+          meta: { title: '课程分类管理' }
         }
       ]
     },

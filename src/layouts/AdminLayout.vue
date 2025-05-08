@@ -138,8 +138,20 @@ const menuItems = ref([
   },
   {
     title: '课程管理',
-    index: '/admin/course/review',
-    icon: Fold
+    index: '/admin/course',
+    icon: Fold,
+    children: [
+      {
+        title: '课程审核',
+        index: '/admin/course/review',
+        icon: Fold
+      },
+      {
+        title: '课程分类',
+        index: '/admin/course/category',
+        icon: Menu
+      }
+    ]
   }
 ])
 
