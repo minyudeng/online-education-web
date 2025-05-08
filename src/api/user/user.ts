@@ -34,12 +34,10 @@ export const updateUserProfile = (data: UserProfileUpdateParams) => {
   return request.put('/user/profile', data)
 }
 
-// 更新用户密码
-export interface PasswordUpdateParams {
-  oldPassword: string
-  newPassword: string
-}
 
-export const updateUserPassword = (data: PasswordUpdateParams) => {
-  return request.put('/user/password', data)
+export const updateUserPassword = (params:{
+  oldPassword: string;
+  newPassword: string;
+}) => {
+  return request.put('/user/password', undefined, {params})
 }

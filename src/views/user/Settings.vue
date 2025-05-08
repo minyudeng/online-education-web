@@ -124,36 +124,6 @@
             </el-form-item>
           </el-form>
         </el-tab-pane>
-
-        <el-tab-pane label="邮件设置" name="email">
-          <el-form
-            :model="emailSettings"
-            ref="emailFormRef"
-            label-width="100px"
-            class="settings-form"
-          >
-            <el-form-item label="通知设置">
-              <el-checkbox-group v-model="emailSettings.notificationTypes">
-                <div class="checkbox-item">
-                  <el-checkbox label="courseUpdates">课程更新通知</el-checkbox>
-                  <div class="checkbox-desc">当您关注的课程有新内容时，我们会通过邮件通知您</div>
-                </div>
-                <div class="checkbox-item">
-                  <el-checkbox label="systemNotices">系统公告通知</el-checkbox>
-                  <div class="checkbox-desc">重要的系统更新和功能调整通知</div>
-                </div>
-                <div class="checkbox-item">
-                  <el-checkbox label="marketing">营销信息通知</el-checkbox>
-                  <div class="checkbox-desc">推荐课程和学习资源信息</div>
-                </div>
-              </el-checkbox-group>
-            </el-form-item>
-
-            <el-form-item>
-              <el-button type="primary" @click="saveEmailSettings">保存设置</el-button>
-            </el-form-item>
-          </el-form>
-        </el-tab-pane>
       </el-tabs>
     </el-card>
 
@@ -232,7 +202,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { UserFilled } from '@element-plus/icons-vue'
 import useUserStore from '@/stores/user'
 import { getUserProfile, updateUserProfile, updateUserAvatar, updateUserPassword } from '@/api/user/user'
-import type { UserProfileUpdateParams, PasswordUpdateParams } from '@/api/user/user'
+import type { UserProfileUpdateParams } from '@/api/user/user'
 import type { UserProfile } from '@/types/user'
 import router from "@/router";
 
@@ -240,7 +210,6 @@ const userStore = useUserStore()
 const activeTab = ref('profile')
 const profileFormRef = ref()
 const accountFormRef = ref()
-const emailFormRef = ref()
 const passwordFormRef = ref()
 const defaultAvatar = ref('/src/assets/default-avatar.png')
 const isPhoneVerified = ref(false)
@@ -271,11 +240,6 @@ const passwordForm = reactive({
   oldPassword: '',
   newPassword: '',
   confirmPassword: ''
-})
-
-// 邮件设置
-const emailSettings = reactive({
-  notificationTypes: ['courseUpdates', 'systemNotices']
 })
 
 // 表单验证规则
@@ -421,15 +385,13 @@ const submitProfileForm = async () => {
 const changePassword = async () => {
   if (!passwordFormRef.value) return
   
-  await passwordFormRef.value.validate(async (valid) => {
+  await passwordFormRef.value.validate(async (valid: boolean) => {
     if (valid) {
       try {
-        const passwordData: PasswordUpdateParams = {
+        await updateUserPassword({
           oldPassword: passwordForm.oldPassword,
           newPassword: passwordForm.newPassword
-        }
-        
-        await updateUserPassword(passwordData)
+        })
         ElMessage.success('密码修改成功，请重新登录')
         showPasswordDialog.value = false
         
@@ -469,16 +431,6 @@ const deleteAccount = async () => {
     window.location.href = '/'
   } catch {
     // 用户取消了操作
-  }
-}
-
-// 保存邮件设置
-const saveEmailSettings = async () => {
-  try {
-    // TODO 这里应该调用接口保存邮件设置
-    ElMessage.success('邮件设置已保存')
-  } catch (error) {
-    ElMessage.error('邮件设置保存失败')
   }
 }
 
