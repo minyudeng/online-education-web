@@ -243,14 +243,6 @@ function navigateTo(path: string) {
   router.push(path);
 }
 
-// 获取分类名称
-function getCategoryName(categoryId?: number): string {
-  if (!categoryId) return '未分类';
-  
-  const category = categories.value.find(c => c.id === categoryId);
-  return category ? category.name : '未分类';
-}
-
 // 获取分类课程数量
 function getCategoryCount(categoryId: number): number {
   // 从真实数据中获取分类课程数量

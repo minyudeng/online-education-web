@@ -205,6 +205,11 @@ onMounted(async () => {
     categoryId.value = catId === 0 ? undefined : catId;
   }
   
+  // 处理搜索关键词参数
+  if (route.query.keyword) {
+    keyword.value = route.query.keyword as string;
+  }
+  
   try {
     // 获取分类数据
     await fetchCategories();
@@ -218,9 +223,16 @@ onMounted(async () => {
 
 // 监听URL参数变化
 watch(() => route.query, (query) => {
+  // 处理分类ID变化
   const catId = Number(query.categoryId) || 0;
   if (catId !== (categoryId.value || 0)) {
     categoryId.value = catId === 0 ? undefined : catId;
+    fetchCourses(); // 重新获取课程
+  }
+  
+  // 处理关键词变化
+  if (query.keyword !== keyword.value) {
+    keyword.value = query.keyword as string || '';
     fetchCourses(); // 重新获取课程
   }
 }, { deep: true });

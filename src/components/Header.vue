@@ -13,9 +13,10 @@
           v-model="searchKeyword"
           placeholder="搜索课程、讲师"
           class="search-input"
+          @keyup.enter="handleSearch"
         >
           <template #append>
-            <el-button>
+            <el-button @click="handleSearch">
               <el-icon><Search /></el-icon>
             </el-button>
           </template>
@@ -221,6 +222,18 @@ const goToTeacher = () => {
 // 跳转到首页
 const goToHome = () => {
   router.push('/')
+}
+
+// 处理搜索
+const handleSearch = () => {
+  if (searchKeyword.value.trim()) {
+    router.push({
+      path: '/category',
+      query: { keyword: searchKeyword.value.trim() }
+    })
+  } else {
+    ElMessage.info('请输入搜索关键词')
+  }
 }
 </script>
 
