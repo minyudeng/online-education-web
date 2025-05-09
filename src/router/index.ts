@@ -12,6 +12,18 @@ const router = createRouter({
       component: Home
     },
     {
+      path: '/category',
+      name: 'category',
+      component: () => import('../views/Category.vue'),
+      meta: { title: '课程分类' }
+    },
+    {
+      path: '/course/:id',
+      name: 'courseDetail',
+      component: () => import('../views/Course.vue'),
+      meta: { title: '课程详情' }
+    },
+    {
       path: '/learn/:courseId',
       name: 'learn',
       component: () => import('../layouts/LearnLayout.vue'),
