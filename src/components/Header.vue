@@ -2,7 +2,7 @@
   <div class="header">
     <div class="header-content">
       <!-- Logo区域 -->
-      <div class="logo">
+      <div class="logo" @click="goToHome">
         <img src="/src/assets/logo.png" alt="在线教育平台">
         <span>在线教育平台</span>
       </div>
@@ -217,6 +217,11 @@ const goToSettings = () => {
 const goToTeacher = () => {
   router.push('/teacher')
 }
+
+// 跳转到首页
+const goToHome = () => {
+  router.push('/')
+}
 </script>
 
 <style scoped>
@@ -244,6 +249,7 @@ const goToTeacher = () => {
 .logo {
   display: flex;
   align-items: center;
+  cursor: pointer;
 }
 
 .logo img {
