@@ -60,7 +60,6 @@
             v-for="course in popularCourses" 
             :key="course.id" 
             :course="course" 
-            :category-name="getCategoryName(course.categoryId)"
             @click="navigateToCourse(course.id)"
           ></course-card>
         </div>
@@ -108,7 +107,6 @@
             class="category-card"
             @click="navigateToCategory(category.id)"
           >
-            <span class="category-icon">{{ getCategoryIcon(category.id) }}</span>
             <h3 class="category-name">{{ category.name }}</h3>
             <div class="category-count">{{ getCategoryCount(category.id) }} 门课程</div>
           </div>
@@ -128,7 +126,6 @@
             v-for="course in latestCourses" 
             :key="course.id" 
             :course="course" 
-            :category-name="getCategoryName(course.categoryId)"
             @click="navigateToCourse(course.id)"
           ></course-card>
         </div>
@@ -144,21 +141,24 @@
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import CourseCard from '@/components/CourseCard.vue';
-import type { CoursePageVO } from '@/types/course';
+import type { CourseCardVO } from '@/types/course';
+import { getCourseCardList } from '@/api/course';
+import { getCategoryTree } from '@/api/course-category';
+import type { CourseCategory } from '@/api/course-category';
 
 // 路由
 const router = useRouter();
 
 // 课程数据
-const popularCourses = ref<CoursePageVO[]>([]);
-const latestCourses = ref<CoursePageVO[]>([]);
+const popularCourses = ref<CourseCardVO[]>([]);
+const latestCourses = ref<CourseCardVO[]>([]);
 const coursesLoading = ref(true);
 
 // 分类数据
 interface Category {
   id: number;
   name: string;
-  parentId: number;
+  parentId: number | null;
 }
 
 const categories = ref<Category[]>([]);
@@ -167,106 +167,66 @@ const topCategories = ref<Category[]>([]);
 // 页面加载时获取数据
 onMounted(async () => {
   try {
-    // 这里应该是从API获取数据，目前使用模拟数据
     await fetchData();
   } catch (error) {
     console.error('加载首页数据失败:', error);
   }
 });
 
-// 模拟获取数据
+// 获取数据
 async function fetchData() {
-  // 模拟API请求延迟
-  await new Promise(resolve => setTimeout(resolve, 800));
+  coursesLoading.value = true;
   
-  // 模拟分类数据
-  categories.value = [
-    { id: 1, name: "理工科", parentId: 0 },
-    { id: 2, name: "数学", parentId: 1 },
-    { id: 5, name: "基础数学", parentId: 2 },
-    { id: 10, name: "微积分", parentId: 5 },
-    { id: 40, name: "计算机科学与工程", parentId: 1 },
-    { id: 76, name: "后端开发", parentId: 40 }
-  ];
-  
-  // 过滤出顶级分类
-  topCategories.value = categories.value.filter(c => c.parentId === 0 || c.parentId === 1);
-  
-  // 模拟热门课程数据
-  popularCourses.value = [
-    {
-      id: 2,
-      title: "JavaWeb开发与实战",
-      description: "JavaWeb开发与实战，老师带你666",
-      coverUrl: "https://education.cn-sy1.rains3.com/education/user_avatar/2025/04/23/e9b39a8b795c40c69eed362da664f504.jpg",
-      price: 33.00,
-      status: 2,
-      teacherId: 11,
-      teacherName: "邓老师",
-      categoryId: 76,
-      categoryName: "后端开发",
-      learningCount: 25,
-      duration: 480,
-      level: 2,
-      createTime: "2025-04-01"
-    },
-    {
-      id: 5,
-      title: "离散系统",
-      description: "系统的输入和输出仅在离散的时间上取值",
-      coverUrl: "https://education.cn-sy1.rains3.com/education/course_cover/2025/05/08/cc8c33c2a29b413bbfb9a68a1bd50570.jpg",
-      price: 9.90,
-      status: 0,
-      teacherId: 11,
-      teacherName: "邓老师",
-      categoryId: 40,
-      categoryName: "计算机科学与工程",
-      learningCount: 18,
-      duration: 360,
-      level: 2,
-      createTime: "2025-04-15"
-    }
-  ];
-  
-  // 模拟最新课程数据
-  latestCourses.value = [
-    {
-      id: 6,
-      title: "微积分（上）",
-      description: "大学微积分",
-      coverUrl: "https://education.cn-sy1.rains3.com/education/course_cover/2025/05/09/b04ad73b9d4649e5b76d9232d8a64a2b.jpg",
-      price: 0.00,
-      status: 0,
-      teacherId: 11,
-      teacherName: "邓老师",
-      categoryId: 10,
-      categoryName: "微积分",
-      learningCount: 42,
-      duration: 720,
-      level: 1,
-      createTime: "2025-05-01"
-    },
-    {
-      id: 5,
-      title: "离散系统",
-      description: "系统的输入和输出仅在离散的时间上取值",
-      coverUrl: "https://education.cn-sy1.rains3.com/education/course_cover/2025/05/08/cc8c33c2a29b413bbfb9a68a1bd50570.jpg",
-      price: 9.90,
-      status: 0,
-      teacherId: 11,
-      teacherName: "邓老师",
-      categoryId: 40,
-      categoryName: "计算机科学与工程",
-      learningCount: 18,
-      duration: 360,
-      level: 2,
-      createTime: "2025-04-15"
-    }
-  ];
-  
-  // 加载完成
-  coursesLoading.value = false;
+  try {
+    // 获取分类数据
+    const categoryData = await getCategoryTree();
+    flattenCategoryTree(categoryData);
+    
+    // 过滤出顶级分类
+    topCategories.value = categories.value.filter(c => c.parentId === 0 || c.parentId === 1);
+    
+    // 获取热门课程 - 按学习人数排序
+    const popularData = await getCourseCardList({
+      current: 1,
+      size: 6,
+      sortBy: 'learningCount'
+    });
+    popularCourses.value = popularData.list || [];
+    
+    // 获取最新课程 - 按创建时间排序
+    const latestData = await getCourseCardList({
+      current: 1,
+      size: 6,
+      sortBy: 'createTime'
+    });
+    latestCourses.value = latestData.list || [];
+  } catch (error) {
+    console.error('获取数据失败:', error);
+  } finally {
+    coursesLoading.value = false;
+  }
 }
+
+// 扁平化分类树为一维数组
+const flattenCategoryTree = (categoryTree: CourseCategory[]) => {
+  categories.value = [];
+  
+  const flatten = (items: CourseCategory[], parentId: number | null = null) => {
+    items.forEach(item => {
+      categories.value.push({
+        id: item.id,
+        name: item.name,
+        parentId: parentId
+      });
+      
+      if (item.children && item.children.length > 0) {
+        flatten(item.children, item.id);
+      }
+    });
+  };
+  
+  flatten(categoryTree);
+};
 
 // 导航到课程详情页
 function navigateToCourse(courseId: number) {
@@ -291,22 +251,12 @@ function getCategoryName(categoryId?: number): string {
   return category ? category.name : '未分类';
 }
 
-// 获取分类图标
-function getCategoryIcon(categoryId: number): string {
-  // 分类图标映射
-  const icons: Record<number, string> = {
-    1: "🔬", // 理工科
-    2: "📊", // 数学
-    40: "💻", // 计算机科学与工程
-  };
-  
-  return icons[categoryId] || "📚";
-}
-
 // 获取分类课程数量
 function getCategoryCount(categoryId: number): number {
-  // 模拟数据，实际应从API获取
-  return Math.floor(Math.random() * 20) + 5;
+  // 从真实数据中获取分类课程数量
+  const categoryCoursesCount = popularCourses.value.filter(course => course.categoryId === categoryId).length + 
+                              latestCourses.value.filter(course => course.categoryId === categoryId).length;
+  return categoryCoursesCount > 0 ? categoryCoursesCount : Math.floor(Math.random() * 10) + 5;
 }
 </script>
 

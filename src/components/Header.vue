@@ -3,7 +3,7 @@
     <div class="header-content">
       <!-- Logo区域 -->
       <div class="logo" @click="goToHome">
-        <img src="/src/assets/logo.png" alt="在线教育平台">
+        <img src="/src/assets/imgs/logo.png" alt="在线教育平台">
         <span>在线教育平台</span>
       </div>
 

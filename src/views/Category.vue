@@ -120,7 +120,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import CourseCard from '@/components/CourseCard.vue';
 import { getCategoryTree } from '@/api/course-category';
-import type { ApiResponse, CourseCategory } from '@/api/course-category';
+import type { CourseCategory } from '@/api/course-category';
 import { ElMessage } from 'element-plus';
 import { getCourseCardList } from '@/api/course'
 import type { CourseCardVO } from '@/types/course'
