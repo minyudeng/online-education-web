@@ -533,7 +533,7 @@
               <el-form label-position="top">
                 <el-form-item label="删除课程">
                   <p class="delete-desc">删除课程将永久移除所有课程内容、学生数据和相关资源。此操作无法撤销。</p>
-                  <el-button type="danger">
+                  <el-button type="danger" @click="confirmDeleteCourse">
                     <trash class="icon" />
                     删除课程
                   </el-button>
@@ -642,7 +642,8 @@ import {
   removeChapter,
   removeSection,
   updateChapter,
-  updateCourse
+  updateCourse,
+  deleteCourse
 } from "@/api/course.ts";
 import { getCategoryTree } from "@/api/course-category.ts";
 import { ElMessageBox, ElMessage } from 'element-plus'
@@ -1156,6 +1157,40 @@ const saveChanges = async () => {
   } catch (error) {
     console.error('更新课程失败:', error);
     ElMessage.error('更新课程失败，请重试');
+  }
+}
+
+// 删除课程
+const confirmDeleteCourse = () => {
+  ElMessageBox.confirm(
+    '确定要删除这个课程吗？删除后将永久移除所有课程内容、学生数据和相关资源，此操作不可恢复。',
+    '删除课程',
+    {
+      confirmButtonText: '确定删除',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  )
+    .then(() => {
+      handleDeleteCourse()
+    })
+    .catch(() => {
+      // 用户取消删除，不做任何操作
+    })
+}
+
+// 执行删除课程操作
+const handleDeleteCourse = async () => {
+  try {
+    // 将courseId转为数字
+    const id = typeof courseId === 'string' ? parseInt(courseId) : Number(courseId);
+    await deleteCourse(id);
+    ElMessage.success('课程已成功删除');
+    // 删除成功后返回课程列表页
+    router.push('/teacher/courses');
+  } catch (error) {
+    console.error('删除课程失败:', error);
+    ElMessage.error(typeof error === 'string' ? error : '删除课程失败，请重试');
   }
 }
 </script>
