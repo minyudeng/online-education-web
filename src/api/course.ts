@@ -1,5 +1,5 @@
 import request from '@/utils/request.ts'
-import type {createCourse, CourseDetails, CoursePageVO, CourseChapter, CourseSection, CourseSectionDetails, SectionAttachment, CourseCardVO} from "@/types/course.ts"
+import type {createCourse, CourseDetails, CoursePageVO, CourseChapter, CourseSection, CourseSectionDetails, SectionAttachment, CourseCardVO, CourseShowVO} from "@/types/course.ts"
 import type {PageResult} from "@/types/discussion.ts";
 
 // 创建课程
@@ -104,4 +104,19 @@ export const getCourseCardList = (params: {
   sortBy?: string
 }) => {
   return request.get<PageResult<CourseCardVO>>('/course/card-list', params)
+}
+
+// 获取课程展示数据
+export const getCourseShow = (courseId: number) => {
+  return request.get<CourseShowVO>(`/course/course-show?courseId=${courseId}`)
+}
+
+// 获取教师信息
+export const getTeacherInfo = (id: number) => {
+  return request.get(`/course/teacher/info/${id}`)
+}
+
+// 报名课程
+export const enrollCourse = (courseId: number) => {
+  return request.post(`/course/enrollment/${courseId}`)
 }

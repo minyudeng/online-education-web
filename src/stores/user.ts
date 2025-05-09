@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import request from '@/utils/request'
 import type { UserInfo, LoginResponse } from '@/types/user'
 import {ElMessage} from "element-plus";
@@ -11,6 +11,9 @@ const useUserStore = defineStore('user', () => {
     const userInfo = ref<any>(JSON.parse(localStorage.getItem('userInfo') || '{}'))
     const roles = ref<string[]>([])
     const permissions = ref<string[]>([])
+
+    // 计算属性 - 判断用户是否登录
+    const isLoggedIn = computed(() => !!token.value && Object.keys(userInfo.value).length > 0)
 
     // 登录
     const login = async (loginForm : FormData) => {
@@ -91,6 +94,7 @@ const useUserStore = defineStore('user', () => {
         userInfo,
         roles,
         permissions,
+        isLoggedIn,
         login,
         logout,
         register,

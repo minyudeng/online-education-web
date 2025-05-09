@@ -111,3 +111,40 @@ export interface CourseCardVO {
   teacherName: string
   createTime: string
 }
+
+/**
+ * 课程展示视图对象 - 与后端保持一致
+ * 包含一些前端特有字段
+ */
+export interface CourseShowVO {
+  // 后端原始字段
+  id: number
+  title: string
+  description: string
+  coverUrl: string
+  price: number
+  status?: number // 课程状态：0-草稿，1-审核中, 2-已发布，3-已下架
+  teacherId: number
+  categoryId: number
+  learningCount: number
+  duration?: number // 课程总时长(分钟)
+  level: number // 难度级别：1-入门，2-初级，3-中级，4-高级
+  categoryName: string
+  createTime: string
+}
+
+/**
+ * 教师信息视图对象
+ */
+export interface TeacherVO {
+  userId: number;
+  name: string;
+  title: number;
+  introduction?: string;
+  avatar?: string;
+  rating?: number;
+  experience?: number;
+  expertise?: string;
+  courseCount?: number;
+  studentCount?: number;
+}

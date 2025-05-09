@@ -22,11 +22,8 @@
               {{ course.price && course.price > 0 ? `¥${course.price.toFixed(2)}` : '免费' }}
             </div>
             <div class="course-header-actions">
-              <el-button type="primary" size="large">
+              <el-button type="primary" size="large" @click="enrollCourse">
                 <el-icon><ShoppingCart /></el-icon> 立即报名
-              </el-button>
-              <el-button size="large" plain>
-                <el-icon><Star /></el-icon> 加入收藏
               </el-button>
             </div>
           </div>
@@ -47,15 +44,15 @@
                 <p class="teacher-bio">{{ teacher.introduction || '暂无简介' }}</p>
                 <div class="teacher-stats">
                   <div class="teacher-stat">
-                    <div class="teacher-stat-number">{{ teacherStats.courses }}</div>
+                    <div class="teacher-stat-number">{{ teacher.courseCount || 0 }}</div>
                     <div class="teacher-stat-label">课程</div>
                   </div>
                   <div class="teacher-stat">
-                    <div class="teacher-stat-number">{{ teacherStats.students }}</div>
+                    <div class="teacher-stat-number">{{ teacher.studentCount || 0 }}</div>
                     <div class="teacher-stat-label">学生</div>
                   </div>
                   <div class="teacher-stat">
-                    <div class="teacher-stat-number">{{ teacherStats.rating }}</div>
+                    <div class="teacher-stat-number">{{ teacher.rating || 0 }}</div>
                     <div class="teacher-stat-label">评分</div>
                   </div>
                 </div>
@@ -63,12 +60,6 @@
             </div>
             <div class="no-content" v-else>
               <el-empty description="暂无教师信息" />
-            </div>
-          </el-tab-pane>
-          
-          <el-tab-pane label="学员评价" name="reviews">
-            <div class="no-content">
-              <el-empty description="暂无评价" />
             </div>
           </el-tab-pane>
         </el-tabs>
@@ -102,8 +93,14 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
+import { ElMessage } from 'element-plus';
 import { ShoppingCart, Star } from '@element-plus/icons-vue';
-import type { CoursePageVO } from '@/types/course';
+import type {CourseShowVO, TeacherVO} from '@/types/course';
+import { getCourseShow, getTeacherInfo, enrollCourse as enrollCourseApi } from '@/api/course';
+import useUserStore from '@/stores/user';
+
+// 用户状态
+const userStore = useUserStore();
 
 // 路由参数
 const route = useRoute();
@@ -116,28 +113,13 @@ const loading = ref(true);
 const activeTab = ref('teacher');
 
 // 课程数据
-const course = ref<CoursePageVO>({} as CoursePageVO);
-const categoryName = ref('未分类');
+const course = ref<CourseShowVO>({} as CourseShowVO);
+const categoryName = computed(() => course.value.categoryName || '未分类');
 
-// 教师数据
-interface Teacher {
-  id: number;
-  name: string;
-  title: number;
-  introduction?: string;
-  avatar?: string;
-}
 
-const teacher = ref<Teacher | null>(null);
+const teacher = ref<TeacherVO | null>(null);
 const teacherAvatar = computed(() => {
   return teacher.value?.avatar || '/src/assets/default-avatar.png';
-});
-
-// 教师统计数据
-const teacherStats = ref({
-  courses: 3,
-  students: 85,
-  rating: 4.9
 });
 
 // 页面加载时获取数据
@@ -147,47 +129,60 @@ onMounted(async () => {
       await fetchCourseDetail(courseId.value);
     } catch (error) {
       console.error('加载课程详情失败:', error);
+      ElMessage.error('加载课程详情失败');
     }
   }
 });
 
-// 模拟获取课程详情
+// 获取课程详情
 async function fetchCourseDetail(id: number) {
-  // 模拟API请求延迟
-  await new Promise(resolve => setTimeout(resolve, 800));
+  try {
+    loading.value = true;
+    // 获取课程详情
+    const courseData = await getCourseShow(id);
+    course.value = courseData;
+    
+    // 获取教师信息
+    if (courseData.teacherId) {
+      await fetchTeacherInfo(courseData.teacherId);
+    }
+    
+    loading.value = false;
+  } catch (error) {
+    loading.value = false;
+    throw error;
+  }
+}
+
+// 获取教师信息
+async function fetchTeacherInfo(teacherId: number) {
+  try {
+    const teacherData = await getTeacherInfo(teacherId);
+    teacher.value = {
+      ...teacherData,
+      courseCount: teacherData.courseCount || 1,
+      studentCount: teacherData.studentCount || 0
+    };
+  } catch (error) {
+    console.error('获取教师信息失败:', error);
+    teacher.value = null;
+  }
+}
+
+// 报名课程
+async function enrollCourse() {
+  if (!userStore.isLoggedIn) {
+    ElMessage.warning('请先登录');
+    return;
+  }
   
-  // 模拟课程数据
-  const courseData = {
-    id: 2,
-    title: "JavaWeb开发与实战",
-    description: "JavaWeb开发与实战，老师带你666，掌握Java Web开发的精髓，从零基础到项目实战的全面指导。学习Servlet、JSP、Spring MVC等关键技术，构建完整的企业级Web应用。",
-    coverUrl: "https://education.cn-sy1.rains3.com/education/user_avatar/2025/04/23/e9b39a8b795c40c69eed362da664f504.jpg",
-    price: 33.00,
-    status: 2,
-    teacherId: 11,
-    teacherName: "邓老师",
-    categoryId: 76,
-    categoryName: "后端开发",
-    learningCount: 25,
-    duration: 480,
-    level: 2,
-    createTime: "2025-04-01"
-  };
-  
-  course.value = courseData;
-  categoryName.value = courseData.categoryName || '未分类';
-  
-  // 模拟教师数据
-  teacher.value = {
-    id: 11,
-    name: "邓老师",
-    title: 4,
-    introduction: "资深Java开发工程师，拥有10年企业级应用开发经验，曾任职于多家知名互联网公司，专注Java Web和分布式系统领域。授课风格通俗易懂，注重实战能力培养。",
-    avatar: "https://education.cn-sy1.rains3.com/education/user_avatar/2025/04/23/e9b39a8b795c40c69eed362da664f504.jpg"
-  };
-  
-  // 数据加载完成
-  loading.value = false;
+  try {
+    await enrollCourseApi(courseId.value);
+    ElMessage.success('报名成功');
+  } catch (error) {
+    console.error('报名失败:', error);
+    ElMessage.error('报名失败，请稍后再试');
+  }
 }
 
 // 获取难度文本
@@ -345,62 +340,6 @@ function formatDuration(minutes: number): string {
 
 .course-tabs-nav {
   padding: 20px;
-}
-
-/* 章节列表 */
-.chapter-list {
-  padding: 10px 0;
-}
-
-.section-list {
-  list-style: none;
-  padding: 10px 0;
-}
-
-.section-item {
-  padding: 12px 20px;
-  border-bottom: 1px solid #eee;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  transition: all 0.3s ease;
-}
-
-.section-item:hover {
-  background-color: #f8f9fa;
-}
-
-.section-item:last-child {
-  border-bottom: none;
-}
-
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-weight: 500;
-}
-
-.section-icon {
-  color: var(--color-primary, #6c5ce7);
-  font-size: 1.1rem;
-  font-style: normal;
-}
-
-.section-free-tag {
-  background-color: var(--color-success, #00b894);
-  color: #ffffff;
-  padding: 3px 8px;
-  border-radius: 4px;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.section-duration {
-  color: #636e72;
-  font-size: 0.9rem;
-  display: flex;
-  align-items: center;
 }
 
 /* 教师信息 */
