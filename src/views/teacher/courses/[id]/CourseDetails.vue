@@ -410,13 +410,40 @@
                       <el-button 
                         class="cover-action-btn" 
                         :disabled="courseData.status === 1 || courseData.status === 3"
+                        @click="triggerCoverUpload"
                       >
                         <image-icon class="icon" />
                         更换封面图片
                       </el-button>
+                      <el-button 
+                        v-if="newCoverPreview" 
+                        class="cover-action-btn" 
+                        type="danger" 
+                        :disabled="courseData.status === 1 || courseData.status === 3"
+                        @click="removeCover"
+                      >
+                        <trash class="icon" />
+                        移除新封面
+                      </el-button>
                     </div>
+                    <!-- 隐藏的文件上传输入 -->
+                    <input
+                      type="file"
+                      ref="coverUploadInput"
+                      style="display: none"
+                      accept="image/*"
+                      @change="handleCoverUpload"
+                    />
                   </div>
                 </el-form-item>
+                
+                <!-- 预览新上传的封面 -->
+                <el-form-item v-if="newCoverPreview" label="新封面预览">
+                  <div class="cover-preview">
+                    <img :src="newCoverPreview" alt="新封面预览" class="cover-image" />
+                  </div>
+                </el-form-item>
+                
                 <el-form-item label="课程状态">
                   <div class="status-options">
                     <el-tag 
@@ -621,11 +648,17 @@ import { getCategoryTree } from "@/api/course-category.ts";
 import { ElMessageBox, ElMessage } from 'element-plus'
 import {courseStatusEnum} from "@/types/course.js";
 import type { CourseCategory } from '@/api/course-category';
+import {FileBizType, uploadFile} from '@/api/upload';
 
 // 组件挂载和生命周期
 const router = useRouter()
 const route = useRoute()
 const courseId = route.params.id
+
+// 封面上传相关
+const coverUploadInput = ref<HTMLInputElement | null>(null);
+const coverFile = ref<File | null>(null);
+const newCoverPreview = ref<string | null>(null);
 
 // 当前激活的选项卡
 const activeTab = ref(route.query.tab || 'overview')
@@ -1050,9 +1083,51 @@ const takeCoursesOffline = () => {
   });
 }
 
+// 触发封面上传框
+const triggerCoverUpload = () => {
+  if (coverUploadInput.value) {
+    coverUploadInput.value.click();
+  }
+};
+
+// 处理封面文件选择
+const handleCoverUpload = (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  if (input.files && input.files[0]) {
+    const file = input.files[0];
+    coverFile.value = file;
+    
+    // 显示图片预览
+    newCoverPreview.value = URL.createObjectURL(file);
+  }
+};
+
+// 移除新封面
+const removeCover = () => {
+  newCoverPreview.value = null;
+  coverFile.value = null;
+  if (coverUploadInput.value) {
+    coverUploadInput.value.value = '';
+  }
+};
+
 // 保存课程更改
 const saveChanges = async () => {
   try {
+    // 如果有新上传的封面，先上传文件
+    let coverUrl = courseData.value.coverImage;
+    
+    if (coverFile.value) {
+      try {
+        const uploadResult = await uploadFile(coverFile.value, FileBizType.COURSE_COVER);
+        coverUrl = uploadResult.url;
+      } catch (uploadError) {
+        console.error('上传封面失败:', uploadError);
+        ElMessage.error('上传封面失败，请重试');
+        return;
+      }
+    }
+    
     const updateData = {
       id: courseData.value.id,
       title: form.value.title,
@@ -1060,6 +1135,7 @@ const saveChanges = async () => {
       categoryId: form.value.categoryId,
       level: form.value.level,
       price: form.value.price,
+      coverUrl: coverUrl
     };
 
     await updateCourse(updateData);
@@ -1070,6 +1146,11 @@ const saveChanges = async () => {
     courseData.value.categoryId = form.value.categoryId;
     courseData.value.level = form.value.level;
     courseData.value.price = form.value.price;
+    courseData.value.coverImage = coverUrl;
+    
+    // 清除封面上传数据
+    newCoverPreview.value = null;
+    coverFile.value = null;
     
     ElMessage.success('课程已更新');
   } catch (error) {
