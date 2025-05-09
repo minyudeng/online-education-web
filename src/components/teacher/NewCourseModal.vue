@@ -19,6 +19,20 @@
           <div v-if="errors.description" class="error-msg">{{ errors.description }}</div>
         </div>
         <div class="form-group">
+          <label>课程分类</label>
+          <div class="category-select">
+            <el-select v-model="newCourse.categoryId" placeholder="选择课程分类" class="category-dropdown">
+              <el-option 
+                v-for="category in categoryOptions" 
+                :key="category.id" 
+                :label="category.name" 
+                :value="category.id"
+              />
+            </el-select>
+          </div>
+          <div v-if="errors.category" class="error-msg">{{ errors.category }}</div>
+        </div>
+        <div class="form-group">
           <label>课程价格</label>
           <input type="number" v-model="newCourse.price" placeholder="输入课程价格" min="0" />
           <div v-if="errors.price" class="error-msg">{{ errors.price }}</div>
@@ -82,15 +96,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue';
+import { ref, reactive, onMounted } from 'vue';
 import { X as XIcon, UploadCloud as UploadCloudIcon } from 'lucide-vue-next';
 import {FileBizType, uploadFile} from '@/api/upload';
 import { createCourseApi } from '@/api/course.ts';
+import { getCategoryTree } from '@/api/course-category.ts';
 import { ElMessage } from 'element-plus';
 import type { createCourse } from '@/types/course';
+import type { CourseCategory } from '@/api/course-category';
 
 // 定义事件
 const emit = defineEmits(['close', 'course-created']);
+
+// 课程分类数据
+const categoryOptions = ref<CourseCategory[]>([]);
+const loadingCategories = ref(false);
 
 // 新课程数据
 const newCourse = reactive({
@@ -98,6 +118,7 @@ const newCourse = reactive({
   description: '',
   coverUrl: '',
   price: 0,
+  categoryId: undefined as number | undefined,
   level: 1 // 默认为入门级别
 });
 
@@ -107,13 +128,55 @@ const errors = reactive({
   description: '',
   price: '',
   cover: '',
-  level: ''
+  level: '',
+  category: ''
 });
 
 // 文件上传相关
 const coverUploadInput = ref<HTMLInputElement | null>(null);
 const coverFile = ref<File | null>(null);
 const isSubmitting = ref(false);
+
+// 加载课程分类
+const fetchCategories = async () => {
+  loadingCategories.value = true;
+  try {
+    const data = await getCategoryTree();
+    // 将树结构扁平化为选项列表
+    categoryOptions.value = flattenCategoryTree(data);
+  } catch (error) {
+    console.error('获取课程分类失败:', error);
+    ElMessage.error('获取课程分类失败，请刷新重试');
+  } finally {
+    loadingCategories.value = false;
+  }
+};
+
+// 扁平化分类树为一维数组，添加缩进标识符
+const flattenCategoryTree = (categories: CourseCategory[], level: number = 0): CourseCategory[] => {
+  let result: CourseCategory[] = [];
+  
+  categories.forEach(category => {
+    // 添加前缀以显示层级关系
+    const prefix = level > 0 ? '　'.repeat(level) + '└ ' : '';
+    result.push({
+      ...category,
+      name: prefix + category.name
+    });
+    
+    // 如果有子分类，递归添加
+    if (category.children && category.children.length > 0) {
+      result = result.concat(flattenCategoryTree(category.children, level + 1));
+    }
+  });
+  
+  return result;
+};
+
+// 初始化时加载分类
+onMounted(() => {
+  fetchCategories();
+});
 
 const triggerCoverUpload = () => {
   if (coverUploadInput.value) {
@@ -164,6 +227,12 @@ const validateForm = (): boolean => {
     isValid = false;
   }
   
+  // 验证分类
+  if (!newCourse.categoryId) {
+    errors.category = '请选择课程分类';
+    isValid = false;
+  }
+  
   // 验证价格
   if (newCourse.price < 0) {
     errors.price = '价格不能为负数';
@@ -210,6 +279,7 @@ const createCourse = async () => {
       price: newCourse.price,
       coverUrl,
       level: newCourse.level,
+      categoryId: newCourse.categoryId
     };
     
     const courseId = await createCourseApi(courseData);
@@ -224,6 +294,7 @@ const createCourse = async () => {
       description: newCourse.description,
       coverUrl,
       level: newCourse.level,
+      categoryId: newCourse.categoryId
     });
     
     // 5. 关闭模态框
@@ -302,6 +373,15 @@ const createCourse = async () => {
 .form-group input:focus, .form-group textarea:focus {
   border-color: #4fd1c5;
   box-shadow: 0 0 0 3px rgba(79, 209, 197, 0.2);
+}
+
+/* 分类下拉样式 */
+.category-select {
+  width: 100%;
+}
+
+.category-dropdown {
+  width: 100%;
 }
 
 /* 难度级别选择样式 */

@@ -816,7 +816,7 @@ const saveChanges = async () => {
       description: editForm.value.description,
       duration: editForm.value.duration,
       isFree: editForm.value.isFree,
-      resourceType: editForm.value.resourceType
+      resourceType: editForm.value.resourceType,
     }
     
     // 调用更新API

@@ -364,6 +364,22 @@
                     :disabled="courseData.status === 1 || courseData.status === 3"
                   />
                 </el-form-item>
+                <el-form-item label="课程分类">
+                  <el-select
+                    v-model="form.categoryId"
+                    placeholder="选择课程分类"
+                    :disabled="courseData.status === 1 || courseData.status === 3"
+                    style="width: 100%"
+                    @change="fetchCategories"
+                  >
+                    <el-option
+                      v-for="option in categoryOptions"
+                      :key="option.id"
+                      :label="option.name"
+                      :value="option.id"
+                    />
+                  </el-select>
+                </el-form-item>
                 <el-form-item label="课程价格">
                   <el-input-number
                     v-model="form.price"
@@ -569,8 +585,8 @@
   </div>
 </template>
 
-<script setup>
-import { ref, watch } from 'vue'
+<script setup lang="ts">
+import { ref, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   ArrowLeft,
@@ -601,8 +617,10 @@ import {
   updateChapter,
   updateCourse
 } from "@/api/course.ts";
+import { getCategoryTree } from "@/api/course-category.ts";
 import { ElMessageBox, ElMessage } from 'element-plus'
 import {courseStatusEnum} from "@/types/course.js";
+import type { CourseCategory } from '@/api/course-category';
 
 // 组件挂载和生命周期
 const router = useRouter()
@@ -611,6 +629,10 @@ const courseId = route.params.id
 
 // 当前激活的选项卡
 const activeTab = ref(route.query.tab || 'overview')
+
+// 课程分类数据
+const categoryOptions = ref<CourseCategory[]>([]);
+const loadingCategories = ref(false);
 
 // 监听标签页变化，更新URL
 watch(activeTab, (newTab) => {
@@ -645,6 +667,7 @@ const section = ref({
 const form = ref({
   title: '',
   description: '',
+  categoryId: undefined as number | undefined,
   level: 1,
   price: 0,
   isPublished: 0,
@@ -660,6 +683,7 @@ const fetchCourseData = async () => {
     // 表单更新
     form.value.title = courseData.value.title;
     form.value.description = courseData.value.description;
+    form.value.categoryId = courseData.value.categoryId;
     form.value.level = courseData.value.level || 1;
     form.value.price = courseData.value.price || 0;
     form.value.isPublished = courseData.value.status === 2;
@@ -669,12 +693,56 @@ const fetchCourseData = async () => {
   }
 }
 
+// 加载课程分类
+const fetchCategories = async () => {
+  loadingCategories.value = true;
+  try {
+    const data = await getCategoryTree();
+    // 将树结构扁平化为选项列表
+    categoryOptions.value = flattenCategoryTree(data);
+  } catch (error) {
+    console.error('获取课程分类失败:', error);
+    ElMessage.error('获取课程分类失败，请刷新重试');
+  } finally {
+    loadingCategories.value = false;
+  }
+};
+
+// 扁平化分类树为一维数组，添加缩进标识符
+const flattenCategoryTree = (categories: CourseCategory[], level: number = 0): CourseCategory[] => {
+  let result: CourseCategory[] = [];
+  
+  categories.forEach(category => {
+    // 添加前缀以显示层级关系
+    const prefix = level > 0 ? '　'.repeat(level) + '└ ' : '';
+    result.push({
+      ...category,
+      name: prefix + category.name
+    });
+    
+    // 如果有子分类，递归添加
+    if (category.children && category.children.length > 0) {
+      result = result.concat(flattenCategoryTree(category.children, level + 1));
+    }
+  });
+  
+  return result;
+};
+
+// 初始化时获取数据
+onMounted(async () => {
+  await fetchCourseData()
+  await fetchCategories()
+})
+
 // 课程数据
 const courseData = ref({
   id: courseId,
   title: "",
   description: "",
   status: 0,
+  categoryId: undefined as number | undefined,
+  categoryName: "",
   studentCount: 0,
   lastUpdated: "",
   coverImage: "",
@@ -989,6 +1057,7 @@ const saveChanges = async () => {
       id: courseData.value.id,
       title: form.value.title,
       description: form.value.description,
+      categoryId: form.value.categoryId,
       level: form.value.level,
       price: form.value.price,
     };
@@ -998,6 +1067,7 @@ const saveChanges = async () => {
     // 更新本地数据
     courseData.value.title = form.value.title;
     courseData.value.description = form.value.description;
+    courseData.value.categoryId = form.value.categoryId;
     courseData.value.level = form.value.level;
     courseData.value.price = form.value.price;
     
@@ -1007,9 +1077,6 @@ const saveChanges = async () => {
     ElMessage.error('更新课程失败，请重试');
   }
 }
-
-// 组件挂载时获取数据
-fetchCourseData()
 </script>
 
 <style lang="scss" scoped>
