@@ -8,45 +8,50 @@
             <el-button type="primary" @click="handleAddRootCategory">添加根分类</el-button>
             <el-button type="success" @click="handleAddSubCategory()">添加子分类</el-button>
             <el-button @click="loadCategoryData">刷新</el-button>
+            <el-button @click="expandAll">展开全部</el-button>
+            <el-button @click="collapseAll">收起全部</el-button>
           </div>
         </div>
       </template>
       
-      <!-- 分类树形表格 -->
-      <el-table
+      <!-- 分类树形结构 -->
+      <el-tree
+        ref="treeRef"
         :data="categoryList"
-        row-key="id"
-        border
-        default-expand-all
-        :tree-props="{ children: 'children' }"
+        node-key="id"
+        :default-expand-all="false"
+        :expand-on-click-node="false"
+        :props="{ children: 'children', label: 'name' }"
+        @node-expand="handleNodeExpand"
       >
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="name" label="分类名称" width="220" />
-        <el-table-column prop="sort" label="排序" width="80" />
-        <el-table-column prop="isShow" label="显示状态" width="120">
-          <template #default="scope">
-            <el-tag :type="scope.row.isShow === 1 ? 'success' : 'danger'">
-              {{ scope.row.isShow === 1 ? '显示' : '隐藏' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="创建时间" width="180">
-          <template #default="scope">
-            {{ formatDateTime(scope.row.createTime) }}
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="260">
-          <template #default="scope">
-            <el-button type="primary" size="small" @click="handleAddSubCategory(scope.row)">添加子分类</el-button>
-            <el-button type="warning" size="small" @click="handleEditCategory(scope.row)">编辑</el-button>
-            <el-popconfirm title="确定删除此分类吗？" @confirm="handleDeleteCategory(scope.row.id)">
-              <template #reference>
-                <el-button type="danger" size="small">删除</el-button>
-              </template>
-            </el-popconfirm>
-          </template>
-        </el-table-column>
-      </el-table>
+        <template #default="{ node, data }">
+          <div class="custom-tree-node">
+            <div class="node-content">
+              <span class="label">{{ data.name }}</span>
+              <div class="node-info">
+                <span class="info-item"><strong>ID:</strong> {{ data.id }}</span>
+                <span class="info-item"><strong>排序:</strong> {{ data.sort }}</span>
+                <span class="info-item">
+                  <strong>状态:</strong> 
+                  <el-tag :type="data.isShow === 1 ? 'success' : 'danger'" size="small">
+                    {{ data.isShow === 1 ? '显示' : '隐藏' }}
+                  </el-tag>
+                </span>
+                <span class="info-item"><strong>创建时间:</strong> {{ formatDateTime(data.createTime) }}</span>
+              </div>
+            </div>
+            <div class="node-actions">
+              <el-button type="primary" size="small" @click.stop="handleAddSubCategory(data)">添加子分类</el-button>
+              <el-button type="warning" size="small" @click.stop="handleEditCategory(data)">编辑</el-button>
+              <el-popconfirm title="确定删除此分类吗？" @confirm="handleDeleteCategory(data.id)">
+                <template #reference>
+                  <el-button type="danger" size="small" @click.stop>删除</el-button>
+                </template>
+              </el-popconfirm>
+            </div>
+          </div>
+        </template>
+      </el-tree>
     </el-card>
 
     <!-- 添加/编辑分类弹窗 -->
@@ -94,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, nextTick as vueNextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance } from 'element-plus'
 import { 
@@ -105,8 +110,24 @@ import {
   type CourseCategory 
 } from '@/api/course-category'
 
+// 定义树节点类型
+interface TreeNode {
+  data: any;
+  expanded: boolean;
+  expand: () => void;
+  collapse: () => void;
+  level: number;
+  parent: TreeNode | null;
+}
+
 // 分类列表
 const categoryList = ref<CourseCategory[]>([])
+const treeRef = ref()
+
+// 记录展开的节点
+const expandedKeys = ref<number[]>([])
+// 需要定位的节点ID
+const targetNodeId = ref<number | null>(null)
 
 // 级联选择器配置
 const cascaderOptions = ref<any[]>([])
@@ -162,8 +183,8 @@ const loadCategoryData = async () => {
   try {
     const data = await getCategoryTree()
     
-    // 确保数据是正确的树形结构
-    categoryList.value = data.filter((item: CourseCategory) => item.parentId === 0)
+    // 直接使用后端返回的树形结构数据
+    categoryList.value = data
     
     // 构建级联选择器数据
     const rootOption = { id: 0, name: '顶级分类', children: [] }
@@ -173,11 +194,100 @@ const loadCategoryData = async () => {
     const clonedData = JSON.parse(JSON.stringify(data))
     
     if (clonedData && clonedData.length > 0) {
-      rootOption.children = clonedData.filter((item: CourseCategory) => item.parentId === 0)
+      rootOption.children = clonedData
     }
+
+    // 恢复展开的节点状态
+    vueNextTick(() => {
+      restoreExpandedState()
+    })
   } catch (error) {
     console.error('获取分类数据失败', error)
     ElMessage.error('获取分类数据失败')
+  }
+}
+
+// 展开所有节点
+const expandAll = () => {
+  if (treeRef.value) {
+    // Element Plus的树组件没有expandAll方法，需要手动遍历所有节点展开
+    const allNodes = Object.values(treeRef.value.store.nodesMap) as TreeNode[];
+    allNodes.forEach(node => {
+      node.expand();
+      if (node.data && node.data.id && !expandedKeys.value.includes(node.data.id)) {
+        expandedKeys.value.push(node.data.id);
+      }
+    });
+  }
+}
+
+// 收起所有节点
+const collapseAll = () => {
+  if (treeRef.value) {
+    // Element Plus的树组件没有collapseAll方法，需要手动遍历所有节点收起
+    const allNodes = Object.values(treeRef.value.store.nodesMap) as TreeNode[];
+    allNodes.forEach(node => {
+      if (node.expanded) {
+        node.collapse();
+      }
+    });
+    expandedKeys.value = [];
+  }
+}
+
+// 记录展开的节点
+const handleNodeExpand = (data: CourseCategory) => {
+  if (!expandedKeys.value.includes(data.id)) {
+    expandedKeys.value.push(data.id)
+  }
+}
+
+// 恢复展开的节点状态
+const restoreExpandedState = () => {
+  if (treeRef.value) {
+    // 延迟执行以确保树节点已经渲染完成
+    delayExecution(() => {
+      // 先确保nodesMap已经初始化
+      if (!treeRef.value.store.nodesMap) {
+        console.error('Tree nodes map not initialized');
+        return;
+      }
+      
+      // 展开之前保存的节点
+      expandedKeys.value.forEach(key => {
+        const node = treeRef.value.store.nodesMap[key] as TreeNode | undefined;
+        if (node) {
+          node.expand();
+        }
+      });
+      
+      // 如果有目标节点，则定位到目标节点
+      if (targetNodeId.value !== null) {
+        const targetNode = treeRef.value.store.nodesMap[targetNodeId.value] as TreeNode | undefined;
+        if (targetNode) {
+          // 展开目标节点的父节点路径
+          let parent = targetNode.parent;
+          while (parent && parent.level > 0) {
+            parent.expand();
+            if (!expandedKeys.value.includes(parent.data.id)) {
+              expandedKeys.value.push(parent.data.id);
+            }
+            parent = parent.parent;
+          }
+          
+          // 滚动到目标节点
+          vueNextTick(() => {
+            const nodeElement = document.querySelector(`.el-tree-node[data-key="${targetNodeId.value}"]`);
+            if (nodeElement) {
+              nodeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          });
+        }
+        
+        // 清除目标节点
+        targetNodeId.value = null;
+      }
+    });
   }
 }
 
@@ -204,6 +314,10 @@ const handleAddSubCategory = (row?: CourseCategory) => {
   if (row) {
     // 如果选择了特定行，设置为该行的子分类
     categoryForm.parentId = row.id
+    // 添加到展开的节点中，确保父节点保持展开
+    if (!expandedKeys.value.includes(row.id)) {
+      expandedKeys.value.push(row.id)
+    }
   } else {
     // 否则打开对话框让用户选择父分类
     categoryForm.parentId = 0
@@ -255,17 +369,32 @@ const submitCategoryForm = async () => {
   await categoryFormRef.value.validate(async (valid) => {
     if (valid) {
       try {
+        let newCategoryId: number
+        
         if (dialogType.value === 'add') {
-          await addCategory(categoryForm)
+          const response = await addCategory(categoryForm)
+          newCategoryId = response.id
           ElMessage.success('分类添加成功')
           dialogVisible.value = false
-          await loadCategoryData()
+          
+          // 设置目标节点为新创建的节点
+          targetNodeId.value = newCategoryId
+          
+          // 如果是子分类，确保父节点在展开列表中
+          if (categoryForm.parentId > 0 && !expandedKeys.value.includes(categoryForm.parentId)) {
+            expandedKeys.value.push(categoryForm.parentId)
+          }
         } else {
           await updateCategory(categoryForm.id, categoryForm)
+          newCategoryId = categoryForm.id
           ElMessage.success('分类更新成功')
           dialogVisible.value = false
-          await loadCategoryData()
+          
+          // 设置目标节点为更新的节点
+          targetNodeId.value = newCategoryId
         }
+        
+        await loadCategoryData()
       } catch (error) {
         console.error('操作失败', error)
         ElMessage.error('操作失败')
@@ -280,6 +409,11 @@ const formatDateTime = (dateTimeStr: string) => {
   const date = new Date(dateTimeStr)
   return date.toLocaleString()
 }
+
+// 自定义延迟执行函数，用于Dom更新后的操作
+const delayExecution = (callback: () => void) => {
+  setTimeout(callback, 300);
+}
 </script>
 
 <style scoped>
@@ -291,5 +425,99 @@ const formatDateTime = (dateTimeStr: string) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 10px;
+}
+
+.card-header span {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+/* 树形结构样式优化 */
+:deep(.el-tree) {
+  font-size: 15px;
+  background-color: transparent;
+}
+
+:deep(.el-tree-node) {
+  margin-bottom: 15px;
+  border-bottom: 1px solid #f0f0f0;
+  padding-bottom: 15px;
+}
+
+:deep(.el-tree-node__content) {
+  height: auto;
+  min-height: 40px;
+  padding: 10px 0;
+}
+
+:deep(.el-tree-node__expand-icon) {
+  font-size: 18px;
+  padding: 7px;
+}
+
+.custom-tree-node {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 15px;
+  width: 100%;
+}
+
+.node-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 70%;
+}
+
+.label {
+  font-weight: bold;
+  font-size: 17px;
+  margin-bottom: 5px;
+  color: #303133;
+}
+
+.node-info {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.info-item {
+  font-size: 14px;
+  color: #606266;
+  margin-bottom: 5px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.info-item strong {
+  margin-right: 5px;
+}
+
+.node-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* 自定义标签样式 */
+:deep(.el-tag) {
+  font-size: 12px;
+  height: 24px;
+  line-height: 24px;
+  padding: 0 10px;
+}
+
+/* 自定义按钮样式 */
+:deep(.el-button.el-button--small) {
+  font-size: 13px;
+  height: 32px;
+  padding: 0 12px;
 }
 </style> 
