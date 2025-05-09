@@ -105,7 +105,7 @@
         <el-pagination
           background
           layout="prev, pager, next"
-          :total="filteredCourses.length"
+          :total="total"
           :page-size="pageSize"
           :current-page="currentPage"
           @current-change="handlePageChange"
@@ -119,7 +119,11 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import CourseCard from '@/components/CourseCard.vue';
-import type { CoursePageVO } from '@/types/course';
+import { getCategoryTree } from '@/api/course-category';
+import type { ApiResponse, CourseCategory } from '@/api/course-category';
+import { ElMessage } from 'element-plus';
+import { getCourseCardList } from '@/api/course'
+import type { CourseCardVO } from '@/types/course'
 
 // 路由
 const router = useRouter();
@@ -139,12 +143,20 @@ const categories = ref<Category[]>([]);
 const topCategories = ref<Category[]>([]);
 
 // 筛选条件
-const selectedCategoryId = ref(0); // 默认全部
-const selectedLevel = ref(0); // 默认全部
-const searchKeyword = ref('');
-const currentSort = ref('newest'); // 默认最新
-const currentPage = ref(1);
-const pageSize = ref(12);
+const categoryId = ref<number | undefined>(0); // 默认全部
+const level = ref<number | undefined>(0); // 默认全部
+const keyword = ref('');
+const sortBy = ref('newest'); // 默认最新
+const current = ref(1);
+const size = ref(12);
+
+// 将currentPage、pageSize等引用都改为current和size
+const currentPage = current;
+const pageSize = size;
+const selectedCategoryId = categoryId;
+const selectedLevel = level;
+const searchKeyword = keyword;
+const currentSort = sortBy;
 
 // 难度选项
 const levels = [
@@ -164,7 +176,9 @@ const sortOptions = [
 ];
 
 // 课程数据
-const allCourses = ref<CoursePageVO[]>([]);
+const courses = ref<CourseCardVO[]>([])
+const total = ref(0)
+const totalCourses = ref(0);
 
 // 搜索防抖
 let searchTimeout: any = null;
@@ -179,184 +193,106 @@ function debounceSearch() {
 
 // 搜索课程
 function searchCourses() {
-  currentPage.value = 1; // 重置页码
+  current.value = 1; // 重置页码
+  fetchCourses(); // 重新获取课程
 }
 
 // 页面加载时获取数据和处理路由参数
 onMounted(async () => {
   // 处理URL参数
-  const categoryId = Number(route.query.categoryId) || 0;
-  if (categoryId) {
-    selectedCategoryId.value = categoryId;
+  if (route.query.categoryId) {
+    const catId = Number(route.query.categoryId);
+    categoryId.value = catId === 0 ? undefined : catId;
   }
   
   try {
-    // 这里应该是从API获取数据，目前使用模拟数据
-    await fetchData();
+    // 获取分类数据
+    await fetchCategories();
+    // 获取课程数据
+    await fetchCourses();
   } catch (error) {
     console.error('加载分类页数据失败:', error);
+    ElMessage.error('加载数据失败，请稍后重试');
   }
 });
 
 // 监听URL参数变化
 watch(() => route.query, (query) => {
-  const categoryId = Number(query.categoryId) || 0;
-  if (categoryId !== selectedCategoryId.value) {
-    selectedCategoryId.value = categoryId;
+  const catId = Number(query.categoryId) || 0;
+  if (catId !== (categoryId.value || 0)) {
+    categoryId.value = catId === 0 ? undefined : catId;
+    fetchCourses(); // 重新获取课程
   }
 }, { deep: true });
 
-// 模拟获取数据
-async function fetchData() {
-  // 模拟API请求延迟
-  await new Promise(resolve => setTimeout(resolve, 800));
-  
-  // 模拟分类数据
-  categories.value = [
-    { id: 1, name: "理工科", parentId: 0 },
-    { id: 2, name: "数学", parentId: 1 },
-    { id: 5, name: "基础数学", parentId: 2 },
-    { id: 10, name: "微积分", parentId: 5 },
-    { id: 40, name: "计算机科学与工程", parentId: 1 },
-    { id: 71, name: "编程语言", parentId: 40 },
-    { id: 76, name: "后端开发", parentId: 40 }
-  ];
-  
-  // 过滤出顶级分类
-  topCategories.value = categories.value.filter(c => c.parentId === 0 || c.parentId === 1);
-  
-  // 模拟课程数据
-  allCourses.value = [
-    {
-      id: 2,
-      title: "JavaWeb开发与实战",
-      description: "JavaWeb开发与实战，老师带你666",
-      coverUrl: "https://education.cn-sy1.rains3.com/education/user_avatar/2025/04/23/e9b39a8b795c40c69eed362da664f504.jpg",
-      price: 33.00,
-      status: 2,
-      teacherId: 11,
-      teacherName: "邓老师",
-      categoryId: 76,
-      categoryName: "后端开发",
-      learningCount: 25,
-      duration: 480,
-      level: 2,
-      createTime: "2025-04-01"
-    },
-    {
-      id: 5,
-      title: "离散系统",
-      description: "系统的输入和输出仅在离散的时间上取值",
-      coverUrl: "https://education.cn-sy1.rains3.com/education/course_cover/2025/05/08/cc8c33c2a29b413bbfb9a68a1bd50570.jpg",
-      price: 9.90,
-      status: 0,
-      teacherId: 11,
-      teacherName: "邓老师",
-      categoryId: 40,
-      categoryName: "计算机科学与工程",
-      learningCount: 18,
-      duration: 360,
-      level: 2,
-      createTime: "2025-04-15"
-    },
-    {
-      id: 6,
-      title: "微积分（上）",
-      description: "大学微积分",
-      coverUrl: "https://education.cn-sy1.rains3.com/education/course_cover/2025/05/09/b04ad73b9d4649e5b76d9232d8a64a2b.jpg",
-      price: 0.00,
-      status: 0,
-      teacherId: 11,
-      teacherName: "邓老师",
-      categoryId: 10,
-      categoryName: "微积分",
-      learningCount: 42,
-      duration: 720,
-      level: 1,
-      createTime: "2025-05-01"
-    }
-  ];
-  
-  // 加载完成
-  loading.value = false;
-}
-
-// 筛选后的课程数据
-const filteredCourses = computed(() => {
-  let result = [...allCourses.value];
-  
-  // 按分类筛选
-  if (selectedCategoryId.value !== 0) {
-    const categoryIds = getCategoryAndChildren(selectedCategoryId.value);
-    result = result.filter(course => course.categoryId && categoryIds.includes(course.categoryId));
-  }
-  
-  // 按难度筛选
-  if (selectedLevel.value !== 0) {
-    result = result.filter(course => course.level === selectedLevel.value);
-  }
-  
-  // 按关键词搜索
-  if (searchKeyword.value.trim()) {
-    const keyword = searchKeyword.value.toLowerCase().trim();
-    result = result.filter(course => 
-      course.title.toLowerCase().includes(keyword) || 
-      (course.description && course.description.toLowerCase().includes(keyword))
-    );
-  }
-  
-  // 排序
-  result = sortCourses(result, currentSort.value);
-  
-  return result;
+// 监听筛选条件变化
+watch([level, sortBy], () => {
+  current.value = 1; // 重置页码
+  fetchCourses(); // 重新获取课程
 });
 
-// 按条件排序课程
-function sortCourses(courses: CoursePageVO[], sortOption: string): CoursePageVO[] {
-  const sortedCourses = [...courses];
-  
-  switch (sortOption) {
-    case 'newest':
-      // 按创建时间排序，最新的在前面
-      return sortedCourses.sort((a, b) => {
-        return new Date(b.createTime).getTime() - new Date(a.createTime).getTime();
-      });
-    case 'popular':
-      // 按学习人数排序，最多的在前面
-      return sortedCourses.sort((a, b) => 
-        (b.learningCount || 0) - (a.learningCount || 0)
-      );
-    case 'price-asc':
-      // 按价格从低到高排序
-      return sortedCourses.sort((a, b) => 
-        (a.price || 0) - (b.price || 0)
-      );
-    case 'price-desc':
-      // 按价格从高到低排序
-      return sortedCourses.sort((a, b) => 
-        (b.price || 0) - (a.price || 0)
-      );
-    default:
-      return sortedCourses;
+// 获取分类数据
+async function fetchCategories() {
+  try {
+    const res = await getCategoryTree();
+    categories.value = flattenCategories(res);
+    topCategories.value = res.filter(c => c.parentId === 0);
+  } catch (error) {
+    console.error('获取分类数据失败:', error);
+    ElMessage.error('获取分类数据失败，请稍后重试');
   }
 }
 
-// 获取分类及其所有子分类ID
-function getCategoryAndChildren(categoryId: number): number[] {
-  const result: number[] = [categoryId];
+// 将树形分类展平为列表
+function flattenCategories(categoriesData: CourseCategory[]): Category[] {
+  const result: Category[] = [];
   
-  function findChildren(parentId: number) {
-    categories.value.forEach(category => {
-      if (category.parentId === parentId) {
-        result.push(category.id);
-        findChildren(category.id);
+  function flatten(items: CourseCategory[]) {
+    if (!items) return;
+    
+    items.forEach(item => {
+      result.push({
+        id: item.id,
+        name: item.name,
+        parentId: item.parentId
+      });
+      
+      if (item.children && item.children.length > 0) {
+        flatten(item.children);
       }
     });
   }
   
-  findChildren(categoryId);
+  flatten(categoriesData);
   return result;
 }
+
+// 获取课程列表
+const fetchCourses = async () => {
+  loading.value = true
+  try {
+    const response = await getCourseCardList({
+      current: current.value,
+      size: size.value,
+      categoryId: categoryId.value,
+      keyword: keyword.value || undefined,
+      level: level.value,
+      sortBy: sortBy.value
+    })
+    
+    courses.value = response.list
+    total.value = response.total
+  } catch (error) {
+    console.error('获取课程列表失败', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+// 筛选后的课程数据
+const filteredCourses = computed(() => {
+  return courses.value;
+});
 
 // 导航到课程详情页
 function navigateToCourse(courseId: number) {
@@ -364,34 +300,42 @@ function navigateToCourse(courseId: number) {
 }
 
 // 选择分类
-function selectCategory(categoryId: number) {
-  selectedCategoryId.value = categoryId;
-  currentPage.value = 1; // 重置页码
+function selectCategory(catId: number) {
+  categoryId.value = catId === 0 ? undefined : catId;
+  current.value = 1; // 重置页码
   
   // 更新URL参数
-  if (categoryId === 0) {
+  if (catId === 0) {
     router.replace({ query: { ...route.query, categoryId: undefined } });
   } else {
-    router.replace({ query: { ...route.query, categoryId } });
+    router.replace({ query: { ...route.query, categoryId: catId } });
   }
+  
+  // 获取新的课程数据
+  fetchCourses();
 }
 
 // 选择难度
-function selectLevel(level: number) {
-  selectedLevel.value = level;
-  currentPage.value = 1; // 重置页码
+function selectLevel(lvl: number) {
+  level.value = lvl === 0 ? undefined : lvl;
+  current.value = 1; // 重置页码
+  fetchCourses();
 }
 
 // 设置排序方式
 function setSort(sort: string) {
-  currentSort.value = sort;
+  sortBy.value = sort;
+  current.value = 1; // 切换排序重置页码
+  fetchCourses();
 }
 
 // 翻页
 function handlePageChange(page: number) {
-  currentPage.value = page;
+  current.value = page;
   // 滚动到顶部
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  // 获取新的课程数据
+  fetchCourses();
 }
 
 // 获取分类名称
@@ -400,6 +344,27 @@ function getCategoryName(categoryId?: number): string {
   
   const category = categories.value.find(c => c.id === categoryId);
   return category ? category.name : '未分类';
+}
+
+// 处理全部分类点击
+const handleAllCategoriesClick = () => {
+  categoryId.value = undefined;
+  current.value = 1; // 重置页码
+  fetchCourses();
+}
+
+// 处理难度变化
+const handleLevelChange = (value: number | undefined) => {
+  level.value = value;
+  current.value = 1; // 切换难度重置页码
+  fetchCourses();
+}
+
+// 处理分类点击
+const handleCategoryClick = (id: number) => {
+  categoryId.value = id;
+  current.value = 1; // 切换分类重置页码
+  fetchCourses();
 }
 </script>
 

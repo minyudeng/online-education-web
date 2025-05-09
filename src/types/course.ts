@@ -94,3 +94,20 @@ export interface SectionAttachment {
     size: string
     url: string
 }
+
+/**
+ * 课程卡片视图对象
+ */
+export interface CourseCardVO {
+  id: number
+  title: string
+  description: string
+  coverUrl: string
+  price: number
+  categoryId: number
+  level: number
+  learningCount: number
+  avgRating: number
+  teacherName: string
+  createTime: string
+}

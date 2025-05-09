@@ -38,39 +38,6 @@
       <!-- 课程详情选项卡 -->
       <div class="course-tabs">
         <el-tabs v-model="activeTab" class="course-tabs-nav">
-          <el-tab-pane label="课程内容" name="content">
-            <div class="chapter-list" v-if="courseChapters.length > 0">
-              <el-collapse v-model="activeChapters">
-                <el-collapse-item 
-                  v-for="(chapter, index) in courseChapters" 
-                  :key="chapter.id"
-                  :title="`第${index + 1}章 ${chapter.title}`"
-                  :name="chapter.id"
-                >
-                  <ul class="section-list">
-                    <li 
-                      v-for="(section, sectionIndex) in chapter.sections" 
-                      :key="section.id"
-                      class="section-item"
-                    >
-                      <div class="section-title">
-                        <i class="section-icon">🎬</i>
-                        <span>{{ index + 1 }}.{{ sectionIndex + 1 }} {{ section.title }}</span>
-                        <span class="section-free-tag" v-if="section.isFree">免费</span>
-                      </div>
-                      <span class="section-duration">
-                        <i class="section-icon">⏱️</i> {{ formatDuration(section.duration || 0) }}
-                      </span>
-                    </li>
-                  </ul>
-                </el-collapse-item>
-              </el-collapse>
-            </div>
-            <div class="no-content" v-else>
-              <el-empty description="暂无章节内容" />
-            </div>
-          </el-tab-pane>
-          
           <el-tab-pane label="授课教师" name="teacher">
             <div class="teacher-info" v-if="teacher">
               <img :src="teacherAvatar" :alt="teacher.name" class="teacher-avatar-large">
@@ -102,12 +69,6 @@
           <el-tab-pane label="学员评价" name="reviews">
             <div class="no-content">
               <el-empty description="暂无评价" />
-            </div>
-          </el-tab-pane>
-          
-          <el-tab-pane label="问答讨论" name="qa">
-            <div class="no-content">
-              <el-empty description="暂无讨论" />
             </div>
           </el-tab-pane>
         </el-tabs>
@@ -142,7 +103,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { ShoppingCart, Star } from '@element-plus/icons-vue';
-import type { CoursePageVO, CourseChapter, CourseSection } from '@/types/course';
+import type { CoursePageVO } from '@/types/course';
 
 // 路由参数
 const route = useRoute();
@@ -152,19 +113,10 @@ const courseId = computed(() => Number(route.params.id) || 0);
 const loading = ref(true);
 
 // 选项卡
-const activeTab = ref('content');
-const activeChapters = ref<string | number[]>([]);
+const activeTab = ref('teacher');
 
 // 课程数据
 const course = ref<CoursePageVO>({} as CoursePageVO);
-const courseChapters = ref<{
-  id: number;
-  courseId: number;
-  title: string;
-  description?: string;
-  sort?: number;
-  sections: CourseSection[];
-}[]>([]);
 const categoryName = ref('未分类');
 
 // 教师数据
@@ -225,72 +177,6 @@ async function fetchCourseDetail(id: number) {
   course.value = courseData;
   categoryName.value = courseData.categoryName || '未分类';
   
-  // 模拟章节数据
-  courseChapters.value = [
-    {
-      id: 1,
-      courseId: courseData.id,
-      title: "JavaWeb简介",
-      description: "了解JavaWeb的基本概念和开发环境",
-      sort: 1,
-      sections: [
-        {
-          id: 1,
-          courseId: courseData.id,
-          chapterId: 1,
-          title: "什么是JavaWeb",
-          description: "介绍JavaWeb的定义和应用场景",
-          duration: 10,
-          isFree: 1,
-          resourceType: 1,
-          sort: 1
-        },
-        {
-          id: 2,
-          courseId: courseData.id,
-          chapterId: 1,
-          title: "搭建JavaWeb开发环境",
-          description: "配置Java、Tomcat和IDE环境",
-          duration: 20,
-          isFree: 0,
-          resourceType: 1,
-          sort: 2
-        }
-      ]
-    },
-    {
-      id: 2,
-      courseId: courseData.id,
-      title: "Servlet基础",
-      description: "学习Servlet核心技术",
-      sort: 2,
-      sections: [
-        {
-          id: 3,
-          courseId: courseData.id,
-          chapterId: 2,
-          title: "Servlet生命周期",
-          description: "理解Servlet的创建、初始化和销毁过程",
-          duration: 15,
-          isFree: 0,
-          resourceType: 1,
-          sort: 1
-        },
-        {
-          id: 4,
-          courseId: courseData.id,
-          chapterId: 2,
-          title: "Servlet请求和响应",
-          description: "处理HTTP请求和生成响应",
-          duration: 25,
-          isFree: 0,
-          resourceType: 1,
-          sort: 2
-        }
-      ]
-    }
-  ];
-  
   // 模拟教师数据
   teacher.value = {
     id: 11,
@@ -302,11 +188,6 @@ async function fetchCourseDetail(id: number) {
   
   // 数据加载完成
   loading.value = false;
-  
-  // 默认展开第一章
-  if (courseChapters.value.length > 0) {
-    activeChapters.value = [courseChapters.value[0].id as number];
-  }
 }
 
 // 获取难度文本

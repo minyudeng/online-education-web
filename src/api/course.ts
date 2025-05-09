@@ -1,5 +1,6 @@
 import request from '@/utils/request.ts'
-import type {createCourse, CourseDetails, CoursePageVO, CourseChapter, CourseSection, CourseSectionDetails, SectionAttachment} from "@/types/course.ts"
+import type {createCourse, CourseDetails, CoursePageVO, CourseChapter, CourseSection, CourseSectionDetails, SectionAttachment, CourseCardVO} from "@/types/course.ts"
+import type {PageResult} from "@/types/discussion.ts";
 
 // 创建课程
 export const createCourseApi = (course: createCourse) => {
@@ -91,4 +92,16 @@ export const deleteSectionAttachment = (attachmentId: number) => {
 // 判断学生是否选课
 export const isEnrollment = (courseId: number, userId: number) => {
   return request.get<boolean>('/course/is_enrollment', {courseId, userId})
+}
+
+// 获取课程卡片列表
+export const getCourseCardList = (params: {
+  current: number,
+  size: number,
+  categoryId?: number,
+  keyword?: string,
+  level?: number,
+  sortBy?: string
+}) => {
+  return request.get<PageResult<CourseCardVO>>('/course/card-list', params)
 }
