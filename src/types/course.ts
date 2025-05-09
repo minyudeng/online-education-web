@@ -131,6 +131,7 @@ export interface CourseShowVO {
   level: number // 难度级别：1-入门，2-初级，3-中级，4-高级
   categoryName: string
   createTime: string
+  isEnrollment?: boolean // 是否已经选课/报名
 }
 
 /**

@@ -22,8 +22,9 @@
               {{ course.price && course.price > 0 ? `¥${course.price.toFixed(2)}` : '免费' }}
             </div>
             <div class="course-header-actions">
-              <el-button type="primary" size="large" @click="enrollCourse">
-                <el-icon><ShoppingCart /></el-icon> 立即报名
+              <el-button type="primary" size="large" @click="handleCourseAction">
+                <el-icon><ShoppingCart v-if="!course.isEnrollment" /><VideoPlay v-else /></el-icon> 
+                {{ course.isEnrollment ? '进入学习' : '立即报名' }}
               </el-button>
             </div>
           </div>
@@ -92,15 +93,16 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { ShoppingCart, Star } from '@element-plus/icons-vue';
+import { ShoppingCart, VideoPlay } from '@element-plus/icons-vue';
 import type {CourseShowVO, TeacherVO} from '@/types/course';
 import { getCourseShow, getTeacherInfo, enrollCourse as enrollCourseApi } from '@/api/course';
 import useUserStore from '@/stores/user';
 
 // 用户状态
 const userStore = useUserStore();
+const router = useRouter();
 
 // 路由参数
 const route = useRoute();
@@ -116,7 +118,7 @@ const activeTab = ref('teacher');
 const course = ref<CourseShowVO>({} as CourseShowVO);
 const categoryName = computed(() => course.value.categoryName || '未分类');
 
-
+// 教师数据
 const teacher = ref<TeacherVO | null>(null);
 const teacherAvatar = computed(() => {
   return teacher.value?.avatar || '/src/assets/default-avatar.png';
@@ -169,19 +171,27 @@ async function fetchTeacherInfo(teacherId: number) {
   }
 }
 
-// 报名课程
-async function enrollCourse() {
+// 处理课程操作 - 报名或进入学习
+async function handleCourseAction() {
   if (!userStore.isLoggedIn) {
     ElMessage.warning('请先登录');
     return;
   }
   
-  try {
-    await enrollCourseApi(courseId.value);
-    ElMessage.success('报名成功');
-  } catch (error) {
-    console.error('报名失败:', error);
-    ElMessage.error('报名失败，请稍后再试');
+  if (course.value.isEnrollment) {
+    // 已报名，跳转到学习页面
+    router.push(`/learn/${courseId.value}`);
+  } else {
+    // 未报名，执行报名操作
+    try {
+      await enrollCourseApi(courseId.value);
+      ElMessage.success('报名成功');
+      // 更新课程状态
+      course.value.isEnrollment = true;
+    } catch (error) {
+      console.error('报名失败:', error);
+      ElMessage.error('报名失败，请稍后再试');
+    }
   }
 }
 
