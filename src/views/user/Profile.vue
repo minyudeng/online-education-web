@@ -32,36 +32,41 @@
               
               <!-- 课程信息 -->
               <div class="course-info">
-                <h3 class="course-title">{{ item.courseName }}</h3>
-                <p class="course-desc">{{ item.description }}</p>
-                
-                <!-- 学习进度信息 -->
-                <div class="learning-meta">
-                  <div class="meta-item">
-                    <span class="label">教师:</span>
-                    <span class="value">{{ item.teacherName }}</span>
-                  </div>
+                <!-- 内容部分 -->
+                <div class="course-content">
+                  <h3 class="course-title" :title="item.courseName">{{ item.courseName }}</h3>
+                  <p class="course-desc" :title="item.description">{{ item.description }}</p>
                   
-                  <div class="meta-item">
-                    <span class="label">{{ item.lastLearnProgress === '未开始学习' ? '选课时间:' : '上次学习:' }}</span>
-                    <span class="value">{{ item.lastLearn }}</span>
-                  </div>
-                  
-                  <div class="meta-item">
-                    <span class="label">学习进度:</span>
-                    <span class="value" :class="{'highlight': item.lastLearnProgress !== '未开始学习', 'not-started': item.lastLearnProgress === '未开始学习'}">
-                      {{ item.lastLearnProgress }}
-                    </span>
+                  <!-- 学习进度信息 -->
+                  <div class="learning-meta">
+                    <div class="meta-item">
+                      <span class="label">教师:</span>
+                      <span class="value" :title="item.teacherName">{{ item.teacherName }}</span>
+                    </div>
+                    
+                    <div class="meta-item">
+                      <span class="label">{{ item.lastLearnProgress === '未开始学习' ? '选课时间:' : '上次学习:' }}</span>
+                      <span class="value" :title="item.lastLearn">{{ item.lastLearn }}</span>
+                    </div>
+                    
+                    <div class="meta-item">
+                      <span class="label">学习进度:</span>
+                      <span class="value" :title="item.lastLearnProgress" :class="{'highlight': item.lastLearnProgress !== '未开始学习', 'not-started': item.lastLearnProgress === '未开始学习'}">
+                        {{ item.lastLearnProgress }}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 
-                <!-- 按钮 -->
-                <el-button 
-                  type="primary" 
-                  class="continue-btn"
-                  @click="continueLearning(item.courseId)">
-                  {{ item.lastLearnProgress === '未开始学习' ? '开始学习' : '继续学习' }}
-                </el-button>
+                <!-- 按钮容器 -->
+                <div class="button-container">
+                  <el-button 
+                    type="primary" 
+                    class="continue-btn"
+                    @click.stop="continueLearning(item.courseId)">
+                    {{ item.lastLearnProgress === '未开始学习' ? '开始学习' : '继续学习' }}
+                  </el-button>
+                </div>
               </div>
             </el-card>
           </div>
@@ -118,24 +123,28 @@
               </div>
               
               <div class="course-info">
-                <h3 class="course-title">{{ course.name }}</h3>
-                <p class="course-desc">{{ course.description }}</p>
-                
-                <div class="course-meta">
-                  <div class="meta-item">
-                    <span class="label">教师:</span>
-                    <span class="value">{{ course.teacherName }}</span>
-                  </div>
+                <div class="course-content">
+                  <h3 class="course-title" :title="course.name">{{ course.name }}</h3>
+                  <p class="course-desc" :title="course.description">{{ course.description }}</p>
                   
-                  <div class="meta-item">
-                    <span class="label">难度:</span>
-                    <span class="value">{{ course.level }}</span>
+                  <div class="course-meta">
+                    <div class="meta-item">
+                      <span class="label">教师:</span>
+                      <span class="value" :title="course.teacherName">{{ course.teacherName }}</span>
+                    </div>
+                    
+                    <div class="meta-item">
+                      <span class="label">难度:</span>
+                      <span class="value" :title="course.level">{{ course.level }}</span>
+                    </div>
                   </div>
                 </div>
                 
-                <el-button type="primary" class="view-btn">
-                  查看详情
-                </el-button>
+                <div class="button-container">
+                  <el-button type="primary" class="view-btn">
+                    查看详情
+                  </el-button>
+                </div>
               </div>
             </el-card>
           </div>
@@ -291,20 +300,24 @@ onMounted(() => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  width: 320px;
-  height: 450px;
+  width: 300px;
+  height: 420px; /* 略微减小卡片高度 */
   
   &:hover {
     transform: translateY(-5px);
-    cursor: pointer;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
   }
+  
+  /* 禁止卡片内文本被选中，避免影响点击事件 */
+  user-select: none;
 }
 
 .course-cover {
   width: 100%;
-  height: 180px;
+  height: 160px; /* 略微减小封面高度 */
   overflow: hidden;
   position: relative;
+  flex-shrink: 0; /* 防止封面被压缩 */
   
   .el-image {
     width: 100%;
@@ -333,57 +346,78 @@ onMounted(() => {
     border-radius: 4px;
     font-size: 12px;
     font-weight: 500;
+    z-index: 1;
   }
 }
 
 .course-info {
-  padding: 16px;
   display: flex;
   flex-direction: column;
+  height: calc(100% - 160px); /* 卡片高度减去封面高度 */
+  padding: 12px; /* 减小内边距 */
+}
+
+.course-content {
   flex: 1;
+  min-height: 0; /* 确保内容区域可以收缩 */
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.button-container {
+  height: 40px; /* 固定按钮容器高度 */
+  margin-top: auto; /* 将按钮推到底部 */
+  flex-shrink: 0; /* 禁止按钮容器被压缩 */
 }
 
 .course-title {
-  font-size: 18px;
-  margin-top: 0;
-  margin-bottom: 8px;
+  font-size: 16px; /* 减小字体大小 */
+  font-weight: 600;
+  margin: 0 0 8px 0;
   color: var(--el-text-color-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .course-desc {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--el-text-color-secondary);
-  margin-bottom: 16px;
-  line-height: 1.5;
+  margin-bottom: 12px;
+  line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-height: 2.8em;
 }
 
 .learning-meta, .course-meta {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding-top: 16px;
+  gap: 6px;
+  padding-top: 12px;
   border-top: 1px solid var(--el-border-color-lighter);
   
   .meta-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 14px;
+    font-size: 13px;
     
     .label {
       color: var(--el-text-color-secondary);
       font-weight: 500;
-      min-width: 70px;
+      min-width: 60px;
+      flex-shrink: 0;
     }
     
     .value {
       color: var(--el-text-color-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: calc(100% - 65px);
       
       &.highlight {
         color: var(--el-color-primary);
@@ -399,8 +433,8 @@ onMounted(() => {
 }
 
 .continue-btn, .view-btn {
-  margin-top: auto;
   width: 100%;
+  height: 36px; /* 固定按钮高度 */
 }
 
 .no-data, .loading-placeholder {
