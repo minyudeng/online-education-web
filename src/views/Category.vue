@@ -358,26 +358,6 @@ function getCategoryName(categoryId?: number): string {
   return category ? category.name : '未分类';
 }
 
-// 处理全部分类点击
-const handleAllCategoriesClick = () => {
-  categoryId.value = undefined;
-  current.value = 1; // 重置页码
-  fetchCourses();
-}
-
-// 处理难度变化
-const handleLevelChange = (value: number | undefined) => {
-  level.value = value;
-  current.value = 1; // 切换难度重置页码
-  fetchCourses();
-}
-
-// 处理分类点击
-const handleCategoryClick = (id: number) => {
-  categoryId.value = id;
-  current.value = 1; // 切换分类重置页码
-  fetchCourses();
-}
 </script>
 
 <style scoped>
