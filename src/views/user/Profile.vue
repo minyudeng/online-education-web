@@ -4,70 +4,129 @@
       <h2 class="title">个人中心</h2>
     </div>
     
-    <div class="profile-content">
-      <!-- 最近学习课程卡片 -->
-      <el-card v-if="!loading && learningData.courseId" class="learning-card" shadow="hover">
-        <!-- 课程封面 -->
-        <div class="course-cover">
-          <el-image 
-            :src="learningData.courseCover || defaultCover" 
-            fit="cover"
-            :preview-src-list="learningData.courseCover ? [learningData.courseCover] : []"
-            alt="课程封面">
-            <template #error>
-              <div class="image-placeholder">
-                <el-icon><Picture /></el-icon>
+    <div class="profile-tabs">
+      <el-tabs v-model="activeTab" class="profile-tabs">
+        <el-tab-pane label="我的课程" name="myCourses">
+          <!-- 最近学习课程卡片 -->
+          <el-card v-if="!loading && learningData.courseId" class="learning-card" shadow="hover">
+            <!-- 课程封面 -->
+            <div class="course-cover">
+              <el-image 
+                :src="learningData.courseCover || defaultCover" 
+                fit="cover"
+                :preview-src-list="learningData.courseCover ? [learningData.courseCover] : []"
+                alt="课程封面">
+                <template #error>
+                  <div class="image-placeholder">
+                    <el-icon><Picture /></el-icon>
+                  </div>
+                </template>
+              </el-image>
+            </div>
+            
+            <!-- 课程信息 -->
+            <div class="course-info">
+              <h3 class="course-title">{{ learningData.courseName }}</h3>
+              <p class="course-desc">{{ learningData.description }}</p>
+              
+              <!-- 学习进度信息 -->
+              <div class="learning-meta">
+                <div class="meta-item">
+                  <span class="label">教师:</span>
+                  <span class="value">{{ learningData.teacherName }}</span>
+                </div>
+                
+                <div class="meta-item">
+                  <span class="label">上次学习:</span>
+                  <span class="value">{{ learningData.lastLearn }}</span>
+                </div>
+                
+                <div class="meta-item">
+                  <span class="label">学习进度:</span>
+                  <span class="value highlight">{{ learningData.lastLearnProgress }}</span>
+                </div>
               </div>
-            </template>
-          </el-image>
-        </div>
-        
-        <!-- 课程信息 -->
-        <div class="course-info">
-          <h3 class="course-title">{{ learningData.courseName }}</h3>
-          <p class="course-desc">{{ learningData.description }}</p>
+              
+              <!-- 继续学习按钮 -->
+              <el-button type="primary" class="continue-btn" @click="continueLearning">
+                继续学习
+              </el-button>
+            </div>
+          </el-card>
           
-          <!-- 学习进度信息 -->
-          <div class="learning-meta">
-            <div class="meta-item">
-              <span class="label">教师:</span>
-              <span class="value">{{ learningData.teacherName }}</span>
+          <!-- 加载中 -->
+          <el-card v-else-if="loading" class="learning-card" shadow="hover">
+            <div class="loading-placeholder">
+              <el-skeleton :rows="3" animated />
             </div>
-            
-            <div class="meta-item">
-              <span class="label">上次学习:</span>
-              <span class="value">{{ learningData.lastLearn }}</span>
+          </el-card>
+          
+          <!-- 暂无学习记录 -->
+          <el-card v-else class="learning-card" shadow="hover">
+            <div class="no-data">
+              <el-empty description="暂无学习记录" />
+              <el-button type="primary" @click="goToCourses">浏览课程</el-button>
             </div>
-            
-            <div class="meta-item">
-              <span class="label">学习进度:</span>
-              <span class="value highlight">{{ learningData.lastLearnProgress }}</span>
-            </div>
+          </el-card>
+        </el-tab-pane>
+        
+        <el-tab-pane label="推荐课程" name="recommendedCourses">
+          <!-- 推荐课程内容 -->
+          <div v-if="!recommendLoading && recommendedCourses.length > 0" class="recommended-courses">
+            <el-card 
+              v-for="course in recommendedCourses" 
+              :key="course.id" 
+              class="course-card" 
+              shadow="hover"
+              @click="viewCourseDetail(course.id)">
+              <div class="course-cover">
+                <el-image 
+                  :src="course.cover || defaultCover" 
+                  fit="cover" 
+                  alt="课程封面">
+                  <template #error>
+                    <div class="image-placeholder">
+                      <el-icon><Picture /></el-icon>
+                    </div>
+                  </template>
+                </el-image>
+              </div>
+              
+              <div class="course-info">
+                <h3 class="course-title">{{ course.name }}</h3>
+                <p class="course-desc">{{ course.description }}</p>
+                
+                <div class="course-meta">
+                  <div class="meta-item">
+                    <span class="label">教师:</span>
+                    <span class="value">{{ course.teacherName }}</span>
+                  </div>
+                  
+                  <div class="meta-item">
+                    <span class="label">难度:</span>
+                    <span class="value">{{ course.level }}</span>
+                  </div>
+                </div>
+                
+                <el-button type="primary" class="view-btn">
+                  查看详情
+                </el-button>
+              </div>
+            </el-card>
           </div>
           
-          <!-- 继续学习按钮 -->
-          <el-button type="primary" class="continue-btn" @click="continueLearning">
-            继续学习
-          </el-button>
-        </div>
-      </el-card>
-      
-      <!-- 加载中 -->
-      <el-card v-else-if="loading" class="learning-card" shadow="hover">
-        <div class="loading-placeholder">
-          <el-skeleton :rows="3" animated />
-        </div>
-      </el-card>
-      
-      <!-- 暂无学习记录 -->
-      <el-card v-else class="learning-card" shadow="hover">
-        <div class="no-data">
-          <el-empty description="暂无学习记录" />
-          <el-button type="primary" @click="goToCourses">浏览课程</el-button>
-        </div>
-      </el-card>
-      
-      <!-- 其他个人信息卡片可以在这里添加 -->
+          <!-- 加载中 -->
+          <div v-else-if="recommendLoading" class="loading-placeholder">
+            <el-skeleton :rows="3" animated />
+          </div>
+          
+          <!-- 暂无推荐课程 -->
+          <div v-else class="no-data">
+            <el-empty description="暂无推荐课程" />
+            <el-button type="primary" @click="goToCourses">浏览全部课程</el-button>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </div>
   </div>
 </template>
@@ -81,6 +140,9 @@ import { getLearningProgress } from '@/api/user'
 
 // 路由
 const router = useRouter()
+
+// 当前激活的选项卡
+const activeTab = ref('myCourses')
 
 // 默认封面图片
 const defaultCover = '/images/default-course-cover.jpg'
@@ -96,8 +158,12 @@ const learningData = ref({
   lastLearnProgress: ''
 })
 
+// 推荐课程数据
+const recommendedCourses = ref<any[]>([])
+
 // 加载状态
 const loading = ref(true)
+const recommendLoading = ref(true)
 
 // 获取学习进度
 const fetchLearningProgress = async () => {
@@ -115,6 +181,22 @@ const fetchLearningProgress = async () => {
   }
 }
 
+// 获取推荐课程
+// const fetchRecommendedCourses = async () => {
+//   try {
+//     recommendLoading.value = true
+//     const res = await getRecommendCourses()
+//     if (res) {
+//       recommendedCourses.value = res
+//     }
+//   } catch (error) {
+//     console.error('获取推荐课程失败:', error)
+//     ElMessage.error('获取推荐课程失败')
+//   } finally {
+//     recommendLoading.value = false
+//   }
+// }
+
 // 继续学习
 const continueLearning = () => {
   if (learningData.value.courseId) {
@@ -124,11 +206,17 @@ const continueLearning = () => {
 
 // 浏览课程
 const goToCourses = () => {
-  router.push('/courses')
+  router.push('/category')
+}
+
+// 查看课程详情
+const viewCourseDetail = (courseId: number) => {
+  router.push(`/course/${courseId}`)
 }
 
 onMounted(() => {
   fetchLearningProgress()
+  // fetchRecommendedCourses()
 })
 </script>
 
@@ -150,21 +238,29 @@ onMounted(() => {
   }
 }
 
-.profile-content {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 24px;
+.profile-tabs {
+  width: 100%;
 }
 
-.learning-card {
+.profile-content, .recommended-courses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  justify-content: center;
+}
+
+.learning-card, .course-card {
   border-radius: 8px;
   transition: transform 0.3s ease;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  width: 320px;
+  height: 450px;
   
   &:hover {
     transform: translateY(-5px);
+    cursor: pointer;
   }
 }
 
@@ -217,7 +313,7 @@ onMounted(() => {
   text-overflow: ellipsis;
 }
 
-.learning-meta {
+.learning-meta, .course-meta {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -248,7 +344,7 @@ onMounted(() => {
   }
 }
 
-.continue-btn {
+.continue-btn, .view-btn {
   margin-top: auto;
   width: 100%;
 }
