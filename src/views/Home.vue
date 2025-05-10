@@ -10,9 +10,6 @@
             <el-button type="primary" size="large" @click="navigateTo('/category')">
               🔍 探索课程
             </el-button>
-            <el-button size="large" plain @click="navigateTo('/free-courses')">
-              📚 免费试学
-            </el-button>
           </div>
         </div>
         <div class="hero-image">

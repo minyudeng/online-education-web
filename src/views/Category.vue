@@ -24,13 +24,6 @@
             >
               {{ category.name }}
             </div>
-            <div 
-              class="filter-option" 
-              :class="{ active: selectedCategoryId === 0 }"
-              @click="selectCategory(0)"
-            >
-              全部
-            </div>
           </div>
         </div>
         
@@ -203,6 +196,9 @@ onMounted(async () => {
   if (route.query.categoryId) {
     const catId = Number(route.query.categoryId);
     categoryId.value = catId === 0 ? undefined : catId;
+  } else {
+    // 默认选择"全部"
+    categoryId.value = 0;
   }
   
   // 处理搜索关键词参数
@@ -248,7 +244,11 @@ async function fetchCategories() {
   try {
     const res = await getCategoryTree();
     categories.value = flattenCategories(res);
-    topCategories.value = res.filter(c => c.parentId === 0);
+    // 将"全部"选项放在第一位
+    topCategories.value = [
+      { id: 0, name: '全部', parentId: 0 },
+      ...res.filter(c => c.parentId === 0)
+    ];
   } catch (error) {
     console.error('获取分类数据失败:', error);
     ElMessage.error('获取分类数据失败，请稍后重试');
