@@ -59,8 +59,20 @@ service.interceptors.response.use(
                 const userStore = useUserStore()
                 // 清除用户信息
                 userStore.logout()
-                // 重定向到登录页
-                window.location.href = '/'
+                
+                // 添加标记防止循环跳转
+                const loginRedirectFlag = localStorage.getItem('loginRedirect')
+                if (!loginRedirectFlag) {
+                    localStorage.setItem('loginRedirect', 'true')
+                    // 显示提示信息
+                    ElMessage.warning('登录已过期，请重新登录')
+                    // 重定向到登录页
+                    window.location.href = '/'
+                    // 5秒后清除标记
+                    setTimeout(() => {
+                        localStorage.removeItem('loginRedirect')
+                    }, 5000)
+                }
             }
 
             return Promise.reject(new Error(res.message || '请求出错'))
@@ -78,7 +90,18 @@ service.interceptors.response.use(
                 ElMessage.error('登录已过期，请重新登录')
                 const userStore = useUserStore()
                 userStore.logout()
-                window.location.href = '/'
+                
+                // 添加标记防止循环跳转
+                const loginRedirectFlag = localStorage.getItem('loginRedirect')
+                if (!loginRedirectFlag) {
+                    localStorage.setItem('loginRedirect', 'true')
+                    // 重定向到登录页
+                    window.location.href = '/'
+                    // 5秒后清除标记
+                    setTimeout(() => {
+                        localStorage.removeItem('loginRedirect')
+                    }, 5000)
+                }
             } else {
                 ElMessage.error(error.response.data?.message || '请求失败')
             }

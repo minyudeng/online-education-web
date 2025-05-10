@@ -133,6 +133,11 @@ const userInfo = ref({
 
 // 在组件挂载时检查是否已登录
 onMounted(() => {
+  // 如果正在处理登录重定向，则不执行登录检查
+  if (localStorage.getItem('loginRedirect')) {
+    return
+  }
+  
   // 从localStorage获取用户信息
   const storedUserInfo = localStorage.getItem('userInfo')
   if (storedUserInfo && userStore.token) {
