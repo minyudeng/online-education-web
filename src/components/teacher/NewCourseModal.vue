@@ -21,9 +21,15 @@
         <div class="form-group">
           <label>课程分类</label>
           <div class="category-select">
-            <el-select v-model="newCourse.categoryId" placeholder="选择课程分类" class="category-dropdown">
+            <el-select 
+              v-model="newCourse.categoryId" 
+              :placeholder="loadingCategories ? '加载中...' : '输入关键词搜索分类'" 
+              class="category-dropdown"
+              filterable
+              clearable
+              :filter-method="filterCategories">
               <el-option 
-                v-for="category in categoryOptions" 
+                v-for="category in displayCategories" 
                 :key="category.id" 
                 :label="category.name" 
                 :value="category.id"
@@ -110,7 +116,9 @@ const emit = defineEmits(['close', 'course-created']);
 
 // 课程分类数据
 const categoryOptions = ref<CourseCategory[]>([]);
+const displayCategories = ref<CourseCategory[]>([]);
 const loadingCategories = ref(false);
+const searchQuery = ref('');
 
 // 新课程数据
 const newCourse = reactive({
@@ -137,6 +145,18 @@ const coverUploadInput = ref<HTMLInputElement | null>(null);
 const coverFile = ref<File | null>(null);
 const isSubmitting = ref(false);
 
+// 根据输入筛选分类
+const filterCategories = (query: string) => {
+  searchQuery.value = query;
+  if (query === '') {
+    displayCategories.value = categoryOptions.value;
+  } else {
+    displayCategories.value = categoryOptions.value.filter(
+      item => item.name.toLowerCase().includes(query.toLowerCase())
+    );
+  }
+};
+
 // 加载课程分类
 const fetchCategories = async () => {
   loadingCategories.value = true;
@@ -144,6 +164,7 @@ const fetchCategories = async () => {
     const data = await getCategoryTree();
     // 将树结构扁平化为选项列表
     categoryOptions.value = flattenCategoryTree(data);
+    displayCategories.value = categoryOptions.value;
   } catch (error) {
     console.error('获取课程分类失败:', error);
     ElMessage.error('获取课程分类失败，请刷新重试');

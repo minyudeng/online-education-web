@@ -28,3 +28,4 @@ coverage
 *.sw?
 
 *.tsbuildinfo
+/src/views/user/bs.code-workspace
