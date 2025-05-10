@@ -62,8 +62,8 @@
             controls
             preload="metadata"
             @play="isPlaying = true"
-            @pause="isPlaying = false"
-            @ended="isPlaying = false"
+            @pause="handleVideoPause"
+            @ended="handleVideoEnded"
             @timeupdate="handleTimeUpdate"
           ></video>
           
@@ -126,7 +126,7 @@
 </template>
 
 <script setup lang="ts">
-import {ref, computed, watch, onMounted, h} from 'vue'
+import {ref, computed, watch, onMounted, h, onUnmounted} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { 
   Check, ChevronRight, Download, FileText, Eye,
@@ -134,6 +134,7 @@ import {
   FileCog, Package, Video as VideoIcon, Image as ImageIcon, Table, FileCode
 } from 'lucide-vue-next'
 import { getCourse } from "@/api/course"
+import { getProgress, saveProgress, markSectionCompleted, calculateCourseProgress } from "@/api/course"
 import { ElMessage } from 'element-plus'
 
 // 定义附件类型
@@ -223,6 +224,22 @@ const currentSection = ref<Section>({
 
 // 视频元素引用
 const videoRef = ref<HTMLVideoElement | null>(null)
+
+// 学习进度相关
+const lastSavedTime = ref(0)
+const learningProgress = ref({
+  id: 0,
+  courseId: 0,
+  sectionId: 0,
+  userId: 0,
+  lastPosition: 0,
+  progress: 0,
+  status: 0,
+  updateTime: '',
+  createTime: ''
+})
+const saveProgressInterval = ref<number | null>(null)
+const PROGRESS_SAVE_INTERVAL = 10000 // 每10秒保存一次进度
 
 // API请求获取课程数据
 const fetchCourse = async () => {
@@ -387,10 +404,16 @@ const toggleSidebar = () => {
   emit('toggle-sidebar')
 }
 
-const changeSection = (id: number) => {
+const changeSection = async (id: number) => {
+  // 先保存当前小节的进度
+  if (videoRef.value && sectionId.value !== id) {
+    await saveUserProgress(true);
+  }
+  
+  // 切换到新小节
   router.push({
     query: { ...route.query, section: id }
-  })
+  });
 }
 
 const formatTime = (seconds: number) => {
@@ -412,6 +435,45 @@ const seekVideo = (value: number) => {
 const handleTimeUpdate = (event: Event) => {
   if (!videoRef.value) return;
   currentTime.value = videoRef.value.currentTime;
+}
+
+// 视频结束处理
+const handleVideoEnded = () => {
+  isPlaying.value = false;
+  markComplete();
+  saveUserProgress(true);
+}
+
+// 视频暂停事件处理
+const handleVideoPause = () => {
+  isPlaying.value = false;
+  // 只有当视频时长大于0且已经播放了一段时间才保存进度
+  if (videoRef.value && videoRef.value.currentTime > 0) {
+    saveUserProgress(true); // 暂停时立即保存进度
+  }
+}
+
+// 开始定时保存进度
+const startProgressSaveInterval = () => {
+  // 清除可能存在的旧定时器
+  if (saveProgressInterval.value) {
+    clearInterval(saveProgressInterval.value);
+  }
+  
+  // 设置新的定时器，定期保存进度
+  saveProgressInterval.value = window.setInterval(() => {
+    if (isPlaying.value) {
+      saveUserProgress();
+    }
+  }, PROGRESS_SAVE_INTERVAL);
+}
+
+// 停止定时保存进度
+const stopProgressSaveInterval = () => {
+  if (saveProgressInterval.value) {
+    clearInterval(saveProgressInterval.value);
+    saveProgressInterval.value = null;
+  }
 }
 
 // 更新课程信息函数
@@ -436,25 +498,41 @@ watch([currentChapterIndex, currentSectionIndex], () => {
 })
 
 // 监听路由参数变化，更新当前小节并通知父组件
-watch(() => route.query.section, (newValue) => {
+watch(() => route.query.section, async (newValue) => {
   if (newValue) {
     const sectionIdValue = Number(newValue)
-    sectionId.value = sectionIdValue
-    console.log("路由参数变化，新的小节ID:", sectionIdValue);
     
-    // 查找并更新当前小节
-    let found = false
-    for (const chapter of course.value.chapters) {
-      const section = chapter.sections.find(s => Number(s.id) === Number(sectionIdValue))
-      if (section) {
-        currentSection.value = section
-        found = true
-        break
+    // 如果小节ID变化了
+    if (sectionId.value !== sectionIdValue) {
+      console.log("路由参数变化，新的小节ID:", sectionIdValue);
+      
+      // 在更新当前小节前先保存当前进度
+      if (videoRef.value && currentSection.value.id !== sectionIdValue) {
+        await saveUserProgress(true);
       }
-    }
-    
-    if (!found) {
-      console.warn(`未找到ID为${sectionIdValue}的小节，可能是因为课程数据还未加载`)
+      
+      // 更新小节ID
+      sectionId.value = sectionIdValue
+      
+      // 查找并更新当前小节
+      let found = false
+      for (const chapter of course.value.chapters) {
+        const section = chapter.sections.find(s => Number(s.id) === Number(sectionIdValue))
+        if (section) {
+          currentSection.value = section
+          found = true
+          break
+        }
+      }
+      
+      if (!found) {
+        console.warn(`未找到ID为${sectionIdValue}的小节，可能是因为课程数据还未加载`)
+      } else {
+        // 加载新小节的学习进度（延迟一点确保DOM更新）
+        setTimeout(async () => {
+          await loadLearningProgress();
+        }, 100);
+      }
     }
   } else {
     console.log("路由参数中没有section，将使用默认小节");
@@ -468,6 +546,11 @@ watch(() => route.query.section, (newValue) => {
       router.push({
         query: { ...route.query, section: firstSection.id }
       });
+      
+      // 加载小节的学习进度
+      setTimeout(async () => {
+        await loadLearningProgress();
+      }, 100);
     }
   }
 }, { immediate: true })
@@ -544,8 +627,164 @@ const openAttachment = (url: string) => {
   window.open(url, '_blank')
 }
 
+// 加载学习进度
+const loadLearningProgress = async () => {
+  if (!courseId || !sectionId.value) return
+  
+  try {
+    const res = await getProgress(courseId, sectionId.value)
+    if (res) {
+      learningProgress.value = res
+      
+      // 如果有视频并且有保存的进度，从保存的位置开始播放
+      if (videoRef.value && learningProgress.value.lastPosition > 0) {
+        // 确保视频已加载元数据后再设置播放位置
+        if (videoRef.value.readyState >= 1) {
+          videoRef.value.currentTime = learningProgress.value.lastPosition
+          lastSavedTime.value = learningProgress.value.lastPosition
+          console.log(`已从上次位置(${learningProgress.value.lastPosition}秒)继续播放`)
+        } else {
+          // 如果视频还未加载元数据，等待加载完成后设置
+          videoRef.value.addEventListener('loadedmetadata', () => {
+            if (videoRef.value) {
+              videoRef.value.currentTime = learningProgress.value.lastPosition
+              lastSavedTime.value = learningProgress.value.lastPosition
+              console.log(`已从上次位置(${learningProgress.value.lastPosition}秒)继续播放`)
+            }
+          }, { once: true })
+        }
+      }
+      
+      // 更新当前小节的完成状态
+      if (learningProgress.value.status === 2) { // 状态为2表示已完成
+        updateSectionCompletedStatus(sectionId.value, true)
+      }
+    }
+  } catch (error) {
+    console.error('加载学习进度失败:', error)
+  }
+}
+
+// 保存学习进度
+const saveUserProgress = async (force = false) => {
+  if (!videoRef.value || !courseId || !sectionId.value) return
+  
+  const currentVideoTime = videoRef.value.currentTime
+  const totalDurationValue = videoRef.value.duration || 0
+  
+  // 如果强制保存或当前时间与上次保存时间相差超过5秒
+  if (force || Math.abs(currentVideoTime - lastSavedTime.value) > 5) {
+    try {
+      // 计算进度百分比（0-100）
+      const progressPercent = Math.floor((currentVideoTime / totalDurationValue) * 100)
+      
+      // 确定状态：0-未开始，1-学习中，2-已完成
+      let status = 1 // 默认为学习中
+      if (currentVideoTime <= 0) {
+        status = 0 // 未开始
+      } else if (progressPercent >= 90) {
+        status = 2 // 已完成
+      }
+      
+      const progressData = {
+        courseId: courseId,
+        sectionId: sectionId.value,
+        lastPosition: Math.floor(currentVideoTime), // 转换为整数秒
+        progress: progressPercent,
+        status: status
+      }
+      
+      const res = await saveProgress(progressData)
+      if (res) {
+        lastSavedTime.value = currentVideoTime
+        
+        // 仅在强制保存时显示提示（如暂停或切换小节时）
+        if (force) {
+          ElMessage({
+            message: '学习进度已保存',
+            type: 'success',
+            duration: 2000
+          })
+        }
+        
+        console.log(`保存进度成功: ${currentVideoTime}秒，进度: ${progressPercent}%`)
+      }
+      
+      // 如果视频播放超过90%，标记为已完成
+      if (progressPercent >= 90) {
+        markComplete()
+      }
+    } catch (error) {
+      console.error('保存学习进度失败:', error)
+      ElMessage.error('保存学习进度失败')
+    }
+  }
+}
+
+// 标记小节为已完成
+const markComplete = async () => {
+  if (!courseId || !sectionId.value) return
+  
+  try {
+    // 判断该小节是否已标记为完成
+    const section = findSectionById(sectionId.value)
+    if (section && !section.completed) {
+      const res = await markSectionCompleted(courseId, sectionId.value)
+      if (res) {
+        updateSectionCompletedStatus(sectionId.value, true)
+        updateCourseProgress()
+        
+        // 更新本地进度状态
+        learningProgress.value.status = 2 // 已完成
+        
+        ElMessage({
+          message: '小节学习完成！',
+          type: 'success',
+          duration: 2000
+        })
+      }
+    }
+  } catch (error) {
+    console.error('标记小节完成失败:', error)
+  }
+}
+
+// 更新小节完成状态
+const updateSectionCompletedStatus = (id: number, completed: boolean) => {
+  for (const chapter of course.value.chapters) {
+    const section = chapter.sections.find(s => s.id === id)
+    if (section) {
+      section.completed = completed
+      break
+    }
+  }
+}
+
+// 查找小节
+const findSectionById = (id: number) => {
+  for (const chapter of course.value.chapters) {
+    const section = chapter.sections.find(s => s.id === id)
+    if (section) {
+      return section
+    }
+  }
+  return null
+}
+
+// 更新整体课程进度
+const updateCourseProgress = async () => {
+  try {
+    const res = await calculateCourseProgress(courseId)
+    if (res !== undefined) {
+      course.value.progress = res
+    }
+  } catch (error) {
+    console.error('计算课程进度失败:', error)
+  }
+}
+
 onMounted(()=>{
-  fetchCourse().then(() => {
+  fetchCourse().then(async () => {
     // 课程加载完成后，如果URL中没有section参数，则默认选择第一章第一节
     if (!route.query.section && course.value.chapters.length > 0 && course.value.chapters[0].sections.length > 0) {
       const firstSection = course.value.chapters[0].sections[0];
@@ -557,7 +796,19 @@ onMounted(()=>{
         query: { ...route.query, section: firstSection.id }
       });
     }
-  })
+    
+    // 加载学习进度
+    await loadLearningProgress();
+    
+    // 开始定时保存进度
+    startProgressSaveInterval();
+  });
+})
+
+// 组件卸载时保存进度并清除定时器
+onUnmounted(() => {
+  saveUserProgress(true);
+  stopProgressSaveInterval();
 })
 
 </script>

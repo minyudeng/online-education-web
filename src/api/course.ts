@@ -1,4 +1,4 @@
-import request from '@/utils/request.ts'
+import request from '@/utils/request'
 import type {createCourse, CourseDetails, CoursePageVO, CourseChapter, CourseSection, CourseSectionDetails, SectionAttachment, CourseCardVO, CourseShowVO} from "@/types/course.ts"
 import type {PageResult} from "@/types/discussion.ts";
 
@@ -119,4 +119,35 @@ export const getTeacherInfo = (id: number) => {
 // 报名课程
 export const enrollCourse = (courseId: number) => {
   return request.post(`/course/enrollment/${courseId}`)
+}
+
+// 获取学习进度
+export const getProgress = (courseId: number, sectionId: number) => {
+  return request.get(`/course/progress/get?courseId=${courseId}&sectionId=${sectionId}`)
+}
+
+// 保存学习进度
+export const saveProgress = (progress: {
+  courseId: number,
+  sectionId: number,
+  lastPosition: number,
+  progress: number,
+  status: number
+}) => {
+  return request.post('/course/progress/save', progress)
+}
+
+// 标记小节为已完成
+export const markSectionCompleted = (courseId: number, sectionId: number) => {
+  return request.post(`/course/progress/complete?courseId=${courseId}&sectionId=${sectionId}`)
+}
+
+// 计算课程总体进度
+export const calculateCourseProgress = (courseId: number) => {
+  return request.get(`/course/progress/calculate?courseId=${courseId}`)
+}
+
+// 获取课程学习进度列表
+export const getCourseProgressList = (courseId: number) => {
+  return request.get(`/course/progress/list?courseId=${courseId}`)
 }
