@@ -23,6 +23,11 @@
                     </div>
                   </template>
                 </el-image>
+                
+                <!-- 未开始学习标记 -->
+                <div v-if="item.lastLearnProgress === '未开始学习'" class="not-started-badge">
+                  未开始
+                </div>
               </div>
               
               <!-- 课程信息 -->
@@ -38,19 +43,24 @@
                   </div>
                   
                   <div class="meta-item">
-                    <span class="label">上次学习:</span>
+                    <span class="label">{{ item.lastLearnProgress === '未开始学习' ? '选课时间:' : '上次学习:' }}</span>
                     <span class="value">{{ item.lastLearn }}</span>
                   </div>
                   
                   <div class="meta-item">
                     <span class="label">学习进度:</span>
-                    <span class="value highlight">{{ item.lastLearnProgress }}</span>
+                    <span class="value" :class="{'highlight': item.lastLearnProgress !== '未开始学习', 'not-started': item.lastLearnProgress === '未开始学习'}">
+                      {{ item.lastLearnProgress }}
+                    </span>
                   </div>
                 </div>
                 
-                <!-- 继续学习按钮 -->
-                <el-button type="primary" class="continue-btn" @click="continueLearning(item.courseId)">
-                  继续学习
+                <!-- 按钮 -->
+                <el-button 
+                  type="primary" 
+                  class="continue-btn"
+                  @click="continueLearning(item.courseId)">
+                  {{ item.lastLearnProgress === '未开始学习' ? '开始学习' : '继续学习' }}
                 </el-button>
               </div>
             </el-card>
@@ -294,6 +304,7 @@ onMounted(() => {
   width: 100%;
   height: 180px;
   overflow: hidden;
+  position: relative;
   
   .el-image {
     width: 100%;
@@ -310,6 +321,18 @@ onMounted(() => {
     background-color: var(--el-fill-color-light);
     color: var(--el-text-color-secondary);
     font-size: 24px;
+  }
+  
+  .not-started-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background-color: #67c23a;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
   }
 }
 
@@ -364,6 +387,11 @@ onMounted(() => {
       
       &.highlight {
         color: var(--el-color-primary);
+        font-weight: 500;
+      }
+      
+      &.not-started {
+        color: #67c23a;
         font-weight: 500;
       }
     }
