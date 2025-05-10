@@ -1,5 +1,5 @@
 <template>
-  课程
+  课程2414
 </template>
 
 <script setup lang="ts">

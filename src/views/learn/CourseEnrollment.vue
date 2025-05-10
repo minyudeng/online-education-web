@@ -7,7 +7,6 @@
       <h2>您尚未选修此课程</h2>
       <p>请先选课后再进入学习页面</p>
       <div class="enrollment-actions">
-        <el-button type="primary" @click="enrollCourse" :loading="enrollLoading">立即选课</el-button>
         <el-button @click="goToCourseDetail">查看课程详情</el-button>
         <el-button @click="goBack">返回首页</el-button>
       </div>
@@ -25,31 +24,7 @@ import useUserStore from '@/stores/user'
 const route = useRoute()
 const router = useRouter()
 const courseId = route.params.courseId as string
-const enrollLoading = ref(false)
 const userStore = useUserStore()
-
-// 选课功能
-const enrollCourse = async () => {
-  enrollLoading.value = true
-  try {
-    // TODO 这里需要调用选课API，根据实际API实现
-    // const { enrollCourse } = await import('@/api/course')
-    // await enrollCourse(Number(courseId), Number(userStore.userInfo.id))
-    
-    // 模拟API调用
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    
-    ElMessage.success('选课成功，即将进入学习页面')
-    setTimeout(() => {
-      router.push(`/learn/${courseId}`)
-    }, 1500)
-  } catch (error) {
-    console.error('选课失败', error)
-    ElMessage.error('选课失败，请稍后再试')
-  } finally {
-    enrollLoading.value = false
-  }
-}
 
 const goToCourseDetail = () => {
   router.push(`/course/${courseId}`)

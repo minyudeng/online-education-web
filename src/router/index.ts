@@ -134,14 +134,14 @@ const router = createRouter({
         {
           path: 'profile',
           name: 'userProfile',
-          redirect: '/user/profile/course',
+          redirect: '/user',
           component: () => import('../layouts/ProfileLayOut.vue'),
           meta: { title: '个人中心' },
           children:[
             {
-              path: 'course',
+              path: 'profile',
               name: 'userCourse',
-              component: () => import('../views/user/Profile/Course.vue'),
+              component: () => import('../views/user/Profile.vue'),
               meta: {title: '我的课程'}
             }
           ]
