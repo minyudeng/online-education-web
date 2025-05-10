@@ -291,7 +291,8 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
-  justify-content: center;
+  justify-content: flex-start; /* 从左到右排列 */
+  margin: 0 -12px; /* 负边距，避免左右对齐时的边缘问题 */
 }
 
 .learning-card, .course-card {
@@ -302,6 +303,7 @@ onMounted(() => {
   flex-direction: column;
   width: 300px;
   height: 420px; /* 略微减小卡片高度 */
+  margin: 0 12px 24px; /* 添加外边距，保持卡片间距 */
   
   &:hover {
     transform: translateY(-5px);
