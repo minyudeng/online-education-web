@@ -63,15 +63,25 @@ service.interceptors.response.use(
                 // 添加标记防止循环跳转
                 const loginRedirectFlag = localStorage.getItem('loginRedirect')
                 if (!loginRedirectFlag) {
+                    // 使用localStorage和sessionStorage双重保证
                     localStorage.setItem('loginRedirect', 'true')
+                    sessionStorage.setItem('loginRedirect', 'true')
+                    
                     // 显示提示信息
                     ElMessage.warning('登录已过期，请重新登录')
+                    
                     // 重定向到登录页
                     window.location.href = '/'
-                    // 5秒后清除标记
-                    setTimeout(() => {
-                        localStorage.removeItem('loginRedirect')
-                    }, 5000)
+                    
+                    // 设置即时清除和备份清除
+                    try {
+                        setTimeout(() => {
+                            localStorage.removeItem('loginRedirect')
+                            sessionStorage.removeItem('loginRedirect')
+                        }, 5000)
+                    } catch (e) {
+                        console.error('无法设置清除定时器', e)
+                    }
                 }
             }
 
@@ -94,13 +104,22 @@ service.interceptors.response.use(
                 // 添加标记防止循环跳转
                 const loginRedirectFlag = localStorage.getItem('loginRedirect')
                 if (!loginRedirectFlag) {
+                    // 使用localStorage和sessionStorage双重保证
                     localStorage.setItem('loginRedirect', 'true')
+                    sessionStorage.setItem('loginRedirect', 'true')
+                    
                     // 重定向到登录页
                     window.location.href = '/'
-                    // 5秒后清除标记
-                    setTimeout(() => {
-                        localStorage.removeItem('loginRedirect')
-                    }, 5000)
+                    
+                    // 设置即时清除和备份清除
+                    try {
+                        setTimeout(() => {
+                            localStorage.removeItem('loginRedirect')
+                            sessionStorage.removeItem('loginRedirect')
+                        }, 5000)
+                    } catch (e) {
+                        console.error('无法设置清除定时器', e)
+                    }
                 }
             } else {
                 ElMessage.error(error.response.data?.message || '请求失败')

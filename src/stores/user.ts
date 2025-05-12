@@ -99,8 +99,6 @@ const useUserStore = defineStore('user', () => {
         logout,
         register,
         updateUser,
-        setToken,
-        setUserInfo
     }
 })
 

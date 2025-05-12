@@ -25,7 +25,7 @@
 
       <!-- 用户相关操作 -->
       <div class="user-actions">
-        <template v-if="isLoggedIn">
+        <template v-if="userStore.isLoggedIn">
           <!-- 用户已登录 -->
           <el-dropdown trigger="click">
             <div class="user-info">
@@ -84,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElLoading } from 'element-plus'
 import { 
@@ -119,9 +119,6 @@ const router = useRouter()
 // 搜索关键词
 const searchKeyword = ref('')
 
-// 用户登录状态
-const isLoggedIn = ref(false)
-
 // 登录/注册组件引用
 const authDialogRef = ref<AuthDialogInstance | null>(null)
 
@@ -131,25 +128,32 @@ const userInfo = ref({
   avatar: ''
 })
 
-// 在组件挂载时检查是否已登录
+// 在组件挂载时更新用户信息显示
 onMounted(() => {
-  // 如果正在处理登录重定向，则不执行登录检查
-  if (localStorage.getItem('loginRedirect')) {
-    return
+  console.log(1)
+  // 如果正在处理登录重定向，清除标记并继续
+  if (localStorage.getItem('loginRedirect') || sessionStorage.getItem('loginRedirect')) {
+    localStorage.removeItem('loginRedirect')
+    sessionStorage.removeItem('loginRedirect')
+    console.log('已清除loginRedirect标记')
   }
   
-  // 从localStorage获取用户信息
-  const storedUserInfo = localStorage.getItem('userInfo')
-  if (storedUserInfo && userStore.token) {
-    // 用户已登录
-    isLoggedIn.value = true
-    const parsedUserInfo = JSON.parse(storedUserInfo)
-    userInfo.value = {
-      name: parsedUserInfo.nickname || parsedUserInfo.userName || '用户',
-      avatar: parsedUserInfo.avatar || '/src/assets/default-avatar.png'
-    }
+  console.log(2)
+  console.log(userStore)
+  // 从userStore获取用户信息
+  if (userStore.isLoggedIn) {
+    updateUserInfoDisplay()
   }
 })
+
+// 更新用户信息显示
+const updateUserInfoDisplay = () => {
+  console.log(userStore.userInfo)
+  userInfo.value = {
+    name: userStore.userInfo.nickName || userStore.userInfo.userName || '用户',
+    avatar: userStore.userInfo.avatar || '/src/assets/default-avatar.png'
+  }
+}
 
 // 显示登录弹窗
 const showLogin = () => {
@@ -163,11 +167,7 @@ const showRegister = () => {
 
 // 处理登录成功事件
 const handleLoginSuccess = (userData: UserData) => {
-  isLoggedIn.value = true
-  userInfo.value = {
-    name: userData.userName,
-    avatar: userData.avatar
-  }
+  updateUserInfoDisplay()
 }
 
 // 退出登录
@@ -185,7 +185,6 @@ const logout = async () => {
     
     // 清除本地状态
     userStore.logout()
-    isLoggedIn.value = false
     userInfo.value = {
       name: '',
       avatar: ''
