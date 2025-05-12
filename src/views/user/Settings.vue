@@ -114,6 +114,24 @@
               <el-input v-model="accountForm.userId" disabled readonly />
             </el-form-item>
 
+            <!-- 身份选择区域 - 仅游客可见 -->
+            <el-form-item v-if="isGuest" label="身份选择" prop="roleId">
+              <div class="role-selection">
+                <el-radio-group v-model="accountForm.roleId">
+                  <el-radio :label="2">教师</el-radio>
+                  <el-radio :label="3">学生</el-radio>
+                </el-radio-group>
+                <div class="input-tips">选择身份后需要重新登录</div>
+                <el-button type="primary" @click="updateRole" :disabled="!accountForm.roleId">确认修改身份</el-button>
+              </div>
+            </el-form-item>
+
+            <!-- 身份显示区域 - 非游客可见 -->
+            <el-form-item v-else label="当前身份" prop="role">
+              <el-tag :type="roleTagType">{{ roleName }}</el-tag>
+              <div class="input-tips">身份一旦确定，无法修改</div>
+            </el-form-item>
+
             <el-form-item label="修改密码" class="password-section">
               <el-button type="primary" @click="showPasswordDialog = true">修改密码</el-button>
             </el-form-item>
@@ -197,11 +215,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UserFilled } from '@element-plus/icons-vue'
 import useUserStore from '@/stores/user'
-import { getUserProfile, updateUserProfile, updateUserAvatar, updateUserPassword } from '@/api/user/user'
+import { getUserProfile, updateUserProfile, updateUserAvatar, updateUserPassword, updateUserRole } from '@/api/user/user'
 import type { UserProfileUpdateParams } from '@/api/user/user'
 import type { UserProfile } from '@/types/user'
 import router from "@/router";
@@ -215,6 +233,26 @@ const defaultAvatar = ref('/src/assets/default-avatar.png')
 const isPhoneVerified = ref(false)
 const showPasswordDialog = ref(false)
 const showDeleteDialog = ref(false)
+
+// 判断是否为游客
+const isGuest = computed(() => {
+  return userStore.roles.includes('GUEST')
+})
+
+// 角色名称和标签类型
+const roleName = computed(() => {
+  if (userStore.roles.includes('ADMIN')) return '管理员'
+  if (userStore.roles.includes('TEACHER')) return '教师'
+  if (userStore.roles.includes('STUDENT')) return '学生'
+  return '游客'
+})
+
+const roleTagType = computed(() => {
+  if (userStore.roles.includes('ADMIN')) return 'danger'
+  if (userStore.roles.includes('TEACHER')) return 'warning'
+  if (userStore.roles.includes('STUDENT')) return 'success'
+  return 'info'
+})
 
 // 用户资料表单
 const userProfile = reactive<UserProfile>({
@@ -233,6 +271,7 @@ const userProfile = reactive<UserProfile>({
 // 账号设置表单
 const accountForm = reactive({
   userId: userStore.userInfo?.id || '',
+  roleId: null as number | null, // 选择的角色ID
 })
 
 // 密码表单
@@ -434,6 +473,40 @@ const deleteAccount = async () => {
   }
 }
 
+// 更新用户角色
+const updateRole = async () => {
+  if (!accountForm.roleId) {
+    ElMessage.warning('请选择身份')
+    return
+  }
+
+  try {
+    await ElMessageBox.confirm(
+      '修改身份后需要重新登录，是否继续?',
+      '提示',
+      {
+        confirmButtonText: '确认',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+    
+    await updateUserRole(accountForm.userId, accountForm.roleId)
+    ElMessage.success('身份修改成功，请重新登录')
+    
+    // 退出登录并跳转到登录页
+    setTimeout(() => {
+      userStore.logout()
+      router.push('/login')
+    }, 1500)
+  } catch (error) {
+    // 用户取消了操作或发生错误
+    if (error !== 'cancel') {
+      ElMessage.error('身份修改失败')
+    }
+  }
+}
+
 // 获取用户资料
 const fetchUserProfile = async () => {
   try {
@@ -458,6 +531,11 @@ const fetchUserProfile = async () => {
 
 onMounted(() => {
   fetchUserProfile()
+  
+  // 获取用户角色信息
+  if (!userStore.roles || userStore.roles.length === 0) {
+    userStore.roles = JSON.parse(localStorage.getItem('roles') || '[]')
+  }
 })
 </script>
 
@@ -549,5 +627,13 @@ onMounted(() => {
 /* 确保所有标签页表单高度一致 */
 .el-tab-pane {
   min-height: 650px;
+}
+
+.role-selection {
+  margin-top: 10px;
+}
+
+.role-selection .el-button {
+  margin-top: 15px;
 }
 </style>

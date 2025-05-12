@@ -41,3 +41,8 @@ export const updateUserPassword = (params:{
 }) => {
   return request.put('/user/password', undefined, {params})
 }
+
+// 更新用户角色
+export const updateUserRole = (userId: string, roleId: number) => {
+  return request.put(`/user/role/${userId}`, { roleId })
+}

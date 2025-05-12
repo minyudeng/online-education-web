@@ -9,7 +9,7 @@ const useUserStore = defineStore('user', () => {
     // 状态
     const token = ref(localStorage.getItem('token') || '')
     const userInfo = ref<any>(JSON.parse(localStorage.getItem('userInfo') || '{}'))
-    const roles = ref<string[]>([])
+    const roles = ref<string[]>(JSON.parse(localStorage.getItem('roles') || '[]'))
     const permissions = ref<string[]>([])
 
     // 计算属性 - 判断用户是否登录
@@ -78,6 +78,12 @@ const useUserStore = defineStore('user', () => {
         localStorage.setItem('roles', JSON.stringify(roles.value))
         localStorage.setItem('permissions', JSON.stringify(permissions.value))
     }
+    
+    // 更新用户角色
+    const updateUserRole = (roleKey: string) => {
+        roles.value = [roleKey]
+        localStorage.setItem('roles', JSON.stringify(roles.value))
+    }
 
     function setToken(newToken: string) {
         token.value = newToken
@@ -99,6 +105,7 @@ const useUserStore = defineStore('user', () => {
         logout,
         register,
         updateUser,
+        updateUserRole,
     }
 })
 
