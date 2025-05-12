@@ -103,50 +103,12 @@
         <el-tab-pane label="推荐课程" name="recommendedCourses">
           <!-- 推荐课程内容 -->
           <div v-if="!recommendLoading && recommendedCourses.length > 0" class="recommended-courses">
-            <el-card 
+            <course-card 
               v-for="course in recommendedCourses" 
               :key="course.id" 
-              class="course-card" 
-              shadow="hover"
+              :course="course" 
               @click="viewCourseDetail(course.id)">
-              <div class="course-cover">
-                <el-image 
-                  :src="course.cover || defaultCover" 
-                  fit="cover" 
-                  alt="课程封面">
-                  <template #error>
-                    <div class="image-placeholder">
-                      <el-icon><Picture /></el-icon>
-                    </div>
-                  </template>
-                </el-image>
-              </div>
-              
-              <div class="course-info">
-                <div class="course-content">
-                  <h3 class="course-title" :title="course.name">{{ course.name }}</h3>
-                  <p class="course-desc" :title="course.description">{{ course.description }}</p>
-                  
-                  <div class="course-meta">
-                    <div class="meta-item">
-                      <span class="label">教师:</span>
-                      <span class="value" :title="course.teacherName">{{ course.teacherName }}</span>
-                    </div>
-                    
-                    <div class="meta-item">
-                      <span class="label">难度:</span>
-                      <span class="value" :title="course.level">{{ course.level }}</span>
-                    </div>
-                  </div>
-                </div>
-                
-                <div class="button-container">
-                  <el-button type="primary" class="view-btn">
-                    查看详情
-                  </el-button>
-                </div>
-              </div>
-            </el-card>
+            </course-card>
           </div>
           
           <!-- 加载中 -->
@@ -171,6 +133,8 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Picture } from '@element-plus/icons-vue'
 import { getLearningProgressList } from '@/api/user'
+import { getRecommendCourseCardList } from '@/api/course'
+import CourseCard from '@/components/CourseCard.vue'
 
 // 路由
 const router = useRouter()
@@ -227,20 +191,20 @@ const handleSizeChange = (size: number) => {
 }
 
 // 获取推荐课程
-// const fetchRecommendedCourses = async () => {
-//   try {
-//     recommendLoading.value = true
-//     const res = await getRecommendCourses()
-//     if (res) {
-//       recommendedCourses.value = res
-//     }
-//   } catch (error) {
-//     console.error('获取推荐课程失败:', error)
-//     ElMessage.error('获取推荐课程失败')
-//   } finally {
-//     recommendLoading.value = false
-//   }
-// }
+const fetchRecommendedCourses = async () => {
+  try {
+    recommendLoading.value = true
+    const res = await getRecommendCourseCardList()
+    if (res) {
+      recommendedCourses.value = res
+    }
+  } catch (error) {
+    console.error('获取推荐课程失败:', error)
+    ElMessage.error('获取推荐课程失败')
+  } finally {
+    recommendLoading.value = false
+  }
+}
 
 // 继续学习
 const continueLearning = (courseId: number) => {
@@ -261,7 +225,7 @@ const viewCourseDetail = (courseId: number) => {
 
 onMounted(() => {
   fetchLearningProgressList()
-  // fetchRecommendedCourses()
+  fetchRecommendedCourses()
 })
 </script>
 

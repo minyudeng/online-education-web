@@ -147,7 +147,6 @@ export const calculateCourseProgress = (courseId: number) => {
   return request.get(`/course/progress/calculate?courseId=${courseId}`)
 }
 
-// 获取课程学习进度列表
-export const getCourseProgressList = (courseId: number) => {
-  return request.get(`/course/progress/list?courseId=${courseId}`)
+export const getRecommendCourseCardList = () => {
+  return request.get<CourseCardVO[]>(`/course/recommend/card-list`)
 }
