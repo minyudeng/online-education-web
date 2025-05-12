@@ -182,15 +182,21 @@ async function handleCourseAction() {
     // 已报名，跳转到学习页面
     router.push(`/learn/${courseId.value}`);
   } else {
-    // 未报名，执行报名操作
-    try {
-      await enrollCourseApi(courseId.value);
-      ElMessage.success('报名成功');
-      // 更新课程状态
-      course.value.isEnrollment = true;
-    } catch (error) {
-      console.error('报名失败:', error);
-      ElMessage.error('报名失败，请稍后再试');
+    // 判断是否需要支付
+    if (course.value.price && course.value.price > 0) {
+      // 需要支付，跳转到支付页面
+      router.push(`/payment/pay?courseId=${courseId.value}`);
+    } else {
+      // 免费课程，直接报名
+      try {
+        await enrollCourseApi(courseId.value);
+        ElMessage.success('报名成功');
+        // 更新课程状态
+        course.value.isEnrollment = true;
+      } catch (error) {
+        console.error('报名失败:', error);
+        ElMessage.error('报名失败，请稍后再试');
+      }
     }
   }
 }

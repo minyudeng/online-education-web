@@ -24,6 +24,24 @@ const router = createRouter({
       meta: { title: '课程详情' }
     },
     {
+      path: '/payment/pay',
+      name: 'payment',
+      component: () => import('../views/payment/Pay.vue'),
+      meta: { 
+        requiresAuth: true,
+        title: '课程支付' 
+      }
+    },
+    {
+      path: '/payment/result',
+      name: 'paymentResult',
+      component: () => import('../views/payment/PayResult.vue'),
+      meta: { 
+        requiresAuth: true,
+        title: '支付结果' 
+      }
+    },
+    {
       path: '/learn/:courseId',
       name: 'learn',
       component: () => import('../layouts/LearnLayout.vue'),

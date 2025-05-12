@@ -50,6 +50,13 @@ service.interceptors.response.use(
         ElLoading.service().close()
         const res = response.data
         
+        // 检查响应URL是否为支付相关接口
+        const url = response.config.url || ''
+        // 对于支付接口，直接返回响应数据，不做额外处理
+        if (url.includes('/payment/')) {
+            return res
+        }
+        
         // 根据后端接口规范定义错误处理
         if (res.code !== 200) {
             ElMessage.error(res.message || '请求出错')
