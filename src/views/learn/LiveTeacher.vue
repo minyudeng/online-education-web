@@ -17,10 +17,44 @@
           </div>
         </div>
         
+        <!-- WebRTC推流设置 -->
+        <div class="webrtc-settings">
+          <el-form label-position="top" size="small">
+            <el-form-item label="推流源">
+              <el-radio-group v-model="webrtcSettings.streamSource" :disabled="liveInfo.isLive">
+                <el-radio label="camera">摄像头</el-radio>
+                <el-radio label="screen">录屏</el-radio>
+              </el-radio-group>
+            </el-form-item>
+            
+            <el-form-item v-if="webrtcSettings.streamSource === 'camera' && availableDevices.video.length > 0" label="摄像头设备">
+              <el-select v-model="webrtcSettings.selectedVideo" placeholder="请选择摄像头" :disabled="liveInfo.isLive">
+                <el-option 
+                  v-for="device in availableDevices.video" 
+                  :key="device.deviceId" 
+                  :label="device.label || `摄像头 ${device.deviceId.substring(0, 8)}...`" 
+                  :value="device.deviceId"
+                />
+              </el-select>
+            </el-form-item>
+            
+            <el-form-item v-if="availableDevices.audio.length > 0" label="音频设备">
+              <el-select v-model="webrtcSettings.selectedAudio" placeholder="请选择麦克风" :disabled="liveInfo.isLive">
+                <el-option 
+                  v-for="device in availableDevices.audio" 
+                  :key="device.deviceId" 
+                  :label="device.label || `麦克风 ${device.deviceId.substring(0, 8)}...`" 
+                  :value="device.deviceId"
+                />
+              </el-select>
+            </el-form-item>
+          </el-form>
+        </div>
+        
         <!-- 直播操作按钮 -->
         <div class="action-buttons">
           <template v-if="!liveInfo.isLive">
-            <el-button type="primary" size="small" @click="startLive">开始直播</el-button>
+            <el-button type="primary" size="small" @click="startLive" :disabled="!isStreamSettingsValid">开始直播</el-button>
           </template>
           <template v-else>
             <el-button type="danger" size="small" @click="endLive">结束直播</el-button>
@@ -56,14 +90,21 @@
     <div class="live-preview-container">
       <div class="preview-header">
         <h3>直播预览</h3>
-        <el-button size="small" type="primary" plain class="full-screen-btn">全屏预览</el-button>
+        <el-button size="small" type="primary" plain class="full-screen-btn" @click="toggleFullscreen">全屏预览</el-button>
       </div>
       
-      <div class="video-monitor">
+      <div class="video-monitor" ref="videoMonitorRef">
         <div class="video-wrapper">
-          <img src="" alt="视频预览" class="video-placeholder" />
-          <div v-if="!liveInfo.isLive" class="offline-overlay">
-            <div>未开始直播</div>
+          <video 
+            ref="localVideoRef" 
+            autoplay 
+            muted 
+            playsinline 
+            class="local-video"
+            v-show="localStream"
+          ></video>
+          <div v-if="!localStream" class="offline-overlay">
+            <div>{{ liveInfo.isLive ? '加载中...' : '未开始直播' }}</div>
           </div>
         </div>
         
@@ -125,7 +166,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick, watch } from 'vue';
+import { ref, onMounted, nextTick, watch, computed, onBeforeUnmount } from 'vue';
 import { User } from 'lucide-vue-next';
 import { ElMessage } from 'element-plus';
 
@@ -142,6 +183,30 @@ const liveInfo = ref({
   endTime: '',
   description: '',
   viewers: 0
+});
+
+// WebRTC相关
+const localVideoRef = ref<HTMLVideoElement | null>(null);
+const videoMonitorRef = ref<HTMLElement | null>(null);
+const localStream = ref<MediaStream | null>(null);
+const peerConnection = ref<RTCPeerConnection | null>(null);
+
+// 可用设备列表
+const availableDevices = ref({
+  video: [] as MediaDeviceInfo[],
+  audio: [] as MediaDeviceInfo[]
+});
+
+// 获取推流地址
+const getStreamUrl = computed(() => {
+  return `http://124.71.70.84:1985/rtc/v1/whip/?app=live&stream=${props.courseId}`;
+});
+
+// WebRTC设置
+const webrtcSettings = ref({
+  streamSource: 'camera', // 'camera' 或 'screen'
+  selectedVideo: '',
+  selectedAudio: '',
 });
 
 // 表单显示状态
@@ -161,6 +226,15 @@ const chatMessages = ref([
   { id: 3, user: "学生3", message: "老师能分享课件吗？", time: "19:03" }
 ]);
 
+// 检查流设置是否有效
+const isStreamSettingsValid = computed(() => {
+  if (webrtcSettings.value.streamSource === 'camera') {
+    return webrtcSettings.value.selectedVideo !== '' || availableDevices.value.video.length === 0;
+  }
+  
+  return true;
+});
+
 // 弹幕相关
 interface Danmu {
   id: number;
@@ -170,6 +244,226 @@ interface Danmu {
 }
 
 const visibleDanmu = ref<Danmu[]>([]);
+
+// 获取可用设备
+const getAvailableDevices = async () => {
+  try {
+    // 先请求一次权限，以便能够获取设备标签
+    try {
+      const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      tempStream.getTracks().forEach(track => track.stop());
+    } catch (err) {
+      console.warn('无法获取初始媒体权限', err);
+    }
+    
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    
+    availableDevices.value.video = devices.filter(device => device.kind === 'videoinput');
+    availableDevices.value.audio = devices.filter(device => device.kind === 'audioinput');
+    
+    if (availableDevices.value.video.length > 0 && !webrtcSettings.value.selectedVideo) {
+      webrtcSettings.value.selectedVideo = availableDevices.value.video[0].deviceId;
+    }
+    
+    if (availableDevices.value.audio.length > 0 && !webrtcSettings.value.selectedAudio) {
+      webrtcSettings.value.selectedAudio = availableDevices.value.audio[0].deviceId;
+    }
+  } catch (error) {
+    console.error('获取设备列表失败:', error);
+    ElMessage.error('获取设备列表失败，请检查浏览器权限设置');
+  }
+};
+
+// 获取媒体流
+const getMediaStream = async () => {
+  try {
+    // 停止已有的媒体流
+    if (localStream.value) {
+      localStream.value.getTracks().forEach(track => track.stop());
+      localStream.value = null;
+    }
+    
+    // 根据选择获取不同类型的媒体流
+    if (webrtcSettings.value.streamSource === 'camera') {
+      // 摄像头模式
+      const videoConstraints = webrtcSettings.value.selectedVideo ? 
+        { deviceId: { exact: webrtcSettings.value.selectedVideo } } : 
+        true;
+        
+      const audioConstraints = webrtcSettings.value.selectedAudio ? 
+        { deviceId: { exact: webrtcSettings.value.selectedAudio } } : 
+        true;
+      
+      localStream.value = await navigator.mediaDevices.getUserMedia({
+        video: videoConstraints,
+        audio: audioConstraints
+      });
+    } else {
+      // 屏幕共享模式
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          cursor: 'always' as any
+        },
+        audio: false // 大多数浏览器不支持屏幕共享的音频
+      });
+      
+      // 获取麦克风音频，稍后合并
+      let audioStream;
+      try {
+        audioStream = await navigator.mediaDevices.getUserMedia({
+          audio: webrtcSettings.value.selectedAudio ? 
+            { deviceId: { exact: webrtcSettings.value.selectedAudio } } : 
+            true,
+          video: false
+        });
+      } catch (err) {
+        console.warn('无法获取麦克风音频:', err);
+        // 继续使用屏幕共享
+        localStream.value = displayStream;
+        
+        // 设置视频元素源
+        if (localVideoRef.value) {
+          localVideoRef.value.srcObject = localStream.value;
+        }
+        
+        return true;
+      }
+      
+      // 合并视频和音频轨道
+      const combinedStream = new MediaStream();
+      
+      // 添加屏幕共享的视频轨道
+      displayStream.getVideoTracks().forEach(track => {
+        combinedStream.addTrack(track);
+      });
+      
+      // 添加麦克风的音频轨道
+      audioStream.getAudioTracks().forEach(track => {
+        combinedStream.addTrack(track);
+      });
+      
+      localStream.value = combinedStream;
+    }
+    
+    // 设置视频元素源
+    if (localVideoRef.value && localStream.value) {
+      localVideoRef.value.srcObject = localStream.value;
+    }
+    
+    return true;
+  } catch (error) {
+    console.error('获取媒体流失败:', error);
+    ElMessage.error('获取媒体流失败，请检查设备权限');
+    return false;
+  }
+};
+
+// 初始化WebRTC
+const initWebRTC = async () => {
+  try {
+    // 创建WebRTC连接
+    peerConnection.value = new RTCPeerConnection({
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    });
+    
+    // 添加本地流轨道到连接
+    if (localStream.value) {
+      localStream.value.getTracks().forEach(track => {
+        peerConnection.value?.addTrack(track, localStream.value!);
+      });
+    }
+    
+    // 监听ICE候选
+    peerConnection.value.onicecandidate = (event) => {
+      if (event.candidate) {
+        // 对于WHIP协议，我们不需要单独发送ICE候选，它们包含在SDP中
+        console.log('ICE候选:', event.candidate);
+      }
+    };
+    
+    // 监听连接状态
+    peerConnection.value.onconnectionstatechange = () => {
+      console.log('连接状态:', peerConnection.value?.connectionState);
+      
+      if (peerConnection.value?.connectionState === 'connected') {
+        ElMessage.success('推流连接已建立');
+      } else if (peerConnection.value?.connectionState === 'disconnected' ||
+                peerConnection.value?.connectionState === 'failed') {
+        ElMessage.error('WebRTC连接已断开');
+        endLive();
+      }
+    };
+    
+    // 创建offer
+    const offer = await peerConnection.value.createOffer();
+    
+    await peerConnection.value.setLocalDescription(offer);
+    
+    // 等待ICE收集完成
+    await waitForIceGathering(peerConnection.value);
+    
+    // 使用WHIP协议发送SDP到SRS服务器
+    const response = await fetch(getStreamUrl.value, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/sdp',
+        'Accept': 'application/sdp'
+      },
+      body: peerConnection.value.localDescription?.sdp
+    });
+    
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    
+    // 获取SDP应答
+    const sdpAnswer = await response.text();
+    
+    // 应用远程描述
+    await peerConnection.value.setRemoteDescription({
+      type: 'answer',
+      sdp: sdpAnswer
+    });
+    
+    console.log('SRS WHIP 连接建立成功');
+    
+    return true;
+  } catch (error) {
+    console.error('初始化WebRTC失败:', error);
+    ElMessage.error('初始化WebRTC失败: ' + (error as Error).message);
+    return false;
+  }
+};
+
+// 等待ICE候选收集完成
+const waitForIceGathering = (pc: RTCPeerConnection) => {
+  return new Promise<void>(resolve => {
+    // 如果ICE收集已经完成，直接返回
+    if (pc.iceGatheringState === 'complete') {
+      resolve();
+      return;
+    }
+    
+    // 监听ICE收集状态变化
+    const checkState = () => {
+      if (pc.iceGatheringState === 'complete') {
+        pc.removeEventListener('icegatheringstatechange', checkState);
+        resolve();
+      }
+    };
+    
+    pc.addEventListener('icegatheringstatechange', checkState);
+    
+    // 超时处理，最多等待5秒
+    setTimeout(() => {
+      pc.removeEventListener('icegatheringstatechange', checkState);
+      resolve();
+    }, 5000);
+  });
+};
 
 // 发送消息
 const sendMessage = () => {
@@ -217,7 +511,20 @@ const scrollToBottom = async () => {
 
 // 开始直播
 const startLive = async () => {
-  // TODO: 调用API开始直播
+  if (!isStreamSettingsValid.value) {
+    ElMessage.warning('请选择摄像头或麦克风设备');
+    return;
+  }
+  
+  // 获取媒体流
+  const streamSuccess = await getMediaStream();
+  if (!streamSuccess) return;
+  
+  // 初始化WebRTC
+  const webrtcSuccess = await initWebRTC();
+  if (!webrtcSuccess) return;
+  
+  // 更新直播状态
   liveInfo.value.isLive = true;
   liveInfo.value.startTime = new Date().toLocaleString();
   ElMessage.success('直播已开始');
@@ -228,7 +535,19 @@ const startLive = async () => {
 
 // 结束直播
 const endLive = async () => {
-  // TODO: 调用API结束直播
+  // 关闭WebRTC连接
+  if (peerConnection.value) {
+    peerConnection.value.close();
+    peerConnection.value = null;
+  }
+  
+  // 停止媒体流
+  if (localStream.value) {
+    localStream.value.getTracks().forEach(track => track.stop());
+    localStream.value = null;
+  }
+  
+  // 更新直播状态
   liveInfo.value.isLive = false;
   liveInfo.value.endTime = new Date().toLocaleString();
   ElMessage.success('直播已结束');
@@ -250,6 +569,19 @@ const saveLiveInfo = async () => {
   // TODO: 调用API保存直播信息
   ElMessage.success('直播信息已更新');
   showLiveForm.value = false;
+};
+
+// 切换全屏
+const toggleFullscreen = () => {
+  if (!videoMonitorRef.value) return;
+  
+  if (!document.fullscreenElement) {
+    videoMonitorRef.value.requestFullscreen().catch(err => {
+      ElMessage.error(`全屏失败: ${err.message}`);
+    });
+  } else {
+    document.exitFullscreen();
+  }
 };
 
 // 监听聊天消息变化，自动滚动到底部
@@ -284,9 +616,25 @@ const loadLiveInfo = async () => {
   };
 };
 
+// 组件卸载前清理资源
+onBeforeUnmount(() => {
+  // 停止直播
+  if (liveInfo.value.isLive) {
+    endLive();
+  }
+  
+  // 清除观看人数定时器
+  if (viewerInterval.value) {
+    clearInterval(viewerInterval.value);
+    viewerInterval.value = null;
+  }
+});
+
 onMounted(() => {
   // 加载直播信息
   loadLiveInfo();
+  // 获取可用设备
+  getAvailableDevices();
   // 初始滚动到底部
   scrollToBottom();
 });

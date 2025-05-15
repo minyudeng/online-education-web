@@ -21,7 +21,14 @@
       <!-- 直播视频区域 -->
       <div class="live-video-container">
         <div class="video-wrapper">
-          <img src="" alt="直播视频" class="video-placeholder" />
+          <video 
+            ref="videoPlayer" 
+            autoplay 
+            playsinline 
+            controls
+            class="video-stream"
+            v-show="isStreamConnected"
+          ></video>
           
           <!-- 弹幕容器 -->
           <div class="danmu-container">
@@ -35,16 +42,19 @@
             </div>
           </div>
           
-          <!-- 未开播遮罩 -->
-          <div v-if="!liveStatus.isLive" class="live-offline-mask">
+          <!-- 未连接或未开播遮罩 -->
+          <div v-if="!isStreamConnected" class="live-offline-mask">
             <div class="offline-info">
-              <h3>直播未开始</h3>
-              <p>预计开始时间: {{ liveStatus.startTime }}</p>
+              <h3>{{ liveStatus.isLive ? '连接中...' : '直播未开始' }}</h3>
+              <p v-if="!liveStatus.isLive">预计开始时间: {{ liveStatus.startTime }}</p>
+              <p v-else>
+                <el-button type="primary" @click="connectToLiveStream">连接直播</el-button>
+              </p>
             </div>
           </div>
           
           <!-- 直播控制栏 -->
-          <div class="live-controls">
+          <div class="live-controls" v-if="isStreamConnected">
             <div class="streamer-info">
               <el-avatar :size="32" :src="liveStatus.instructorAvatar">
                 {{ liveStatus.instructor.charAt(0) }}
@@ -69,7 +79,7 @@
         <div class="chat-title">直播互动</div>
         
         <!-- 弹幕记录 -->
-        <div class="chat-messages">
+        <div class="chat-messages" ref="chatMessagesRef">
           <div v-for="msg in chatMessages" :key="msg.id" class="chat-message">
             <span class="user-name">{{ msg.user }}:</span>
             <span class="message-content">{{ msg.message }}</span>
@@ -84,6 +94,7 @@
               v-model="danmuMessage" 
               placeholder="发送弹幕..." 
               class="danmu-input"
+              @keyup.enter="sendDanmu"
             />
             <el-button type="primary" @click="sendDanmu">发送</el-button>
           </el-form>
@@ -100,18 +111,32 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick, onBeforeUnmount } from 'vue'
 import { User } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
 import useUserStore from '@/stores/user'
+import { ElMessage } from 'element-plus'
 import LiveTeacher from './LiveTeacher.vue'
 
 // 获取课程ID
 const route = useRoute()
 const courseId = computed(() => route.params.courseId as string)
 
+// 获取拉流地址
+const getStreamUrl = computed(() => {
+  return `http://124.71.70.84:1985/rtc/v1/whep/?app=live&stream=${courseId.value}`;
+});
+
 // 获取用户信息
 const userStore = useUserStore()
+
+// 视频播放器引用
+const videoPlayer = ref<HTMLVideoElement | null>(null)
+const chatMessagesRef = ref<HTMLElement | null>(null)
+
+// 流连接状态
+const isStreamConnected = ref(false)
+const peerConnection = ref<RTCPeerConnection | null>(null)
 
 // TODO: 替换为 API 调用，判断当前用户是否是该课程的教师
 const isTeacher = ref(false)
@@ -123,7 +148,152 @@ onMounted(async () => {
   
   // TODO: 获取直播状态和聊天记录
   loadChatHistory()
+  
+  // 如果当前是直播状态，自动连接直播
+  if (liveStatus.value.isLive) {
+    connectToLiveStream()
+  }
 })
+
+// 自动连接到直播流
+const connectToLiveStream = async () => {
+  if (isStreamConnected.value) return;
+  
+  try {
+    await connectSrsWhep();
+    
+    if (!isStreamConnected.value) {
+      ElMessage.warning('无法连接到直播，请稍后再试');
+    }
+  } catch (error) {
+    console.error('连接直播失败:', error);
+    ElMessage.error('连接直播失败，请稍后重试');
+  }
+}
+
+// 在组件销毁前清理资源
+onBeforeUnmount(() => {
+  // 关闭WebRTC连接
+  if (peerConnection.value) {
+    peerConnection.value.close()
+    peerConnection.value = null
+  }
+})
+
+// 连接SRS WHEP拉流
+const connectSrsWhep = async () => {
+  try {
+    // 关闭已有连接
+    if (peerConnection.value) {
+      peerConnection.value.close()
+    }
+    
+    // 创建新连接
+    peerConnection.value = new RTCPeerConnection({
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    })
+    
+    // 监听远程流
+    peerConnection.value.ontrack = (event) => {
+      if (videoPlayer.value && event.streams[0]) {
+        videoPlayer.value.srcObject = event.streams[0]
+        isStreamConnected.value = true
+        ElMessage.success('视频流连接成功')
+      }
+    }
+    
+    // 监听连接状态
+    peerConnection.value.onconnectionstatechange = () => {
+      console.log('连接状态:', peerConnection.value?.connectionState)
+      
+      if (peerConnection.value?.connectionState === 'disconnected' ||
+          peerConnection.value?.connectionState === 'failed') {
+        ElMessage.error('WebRTC连接已断开')
+        isStreamConnected.value = false
+      }
+    }
+    
+    // SRS WHEP 协议处理
+    try {
+      // 1. 创建一个接收offer
+      const offer = await peerConnection.value.createOffer({
+        offerToReceiveAudio: true,
+        offerToReceiveVideo: true
+      })
+      
+      // 2. 设置本地描述
+      await peerConnection.value.setLocalDescription(offer)
+      
+      // 等待ICE收集完成
+      await waitForIceGathering(peerConnection.value);
+      
+      // 3. 发送POST请求到WHEP端点获取SDP应答
+      const response = await fetch(getStreamUrl.value, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/sdp',
+          'Accept': 'application/sdp'
+        },
+        body: peerConnection.value.localDescription?.sdp
+      })
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+      
+      // 4. 获取SDP应答
+      const sdpAnswer = await response.text()
+      
+      // 5. 应用远程描述
+      await peerConnection.value.setRemoteDescription({
+        type: 'answer',
+        sdp: sdpAnswer
+      })
+      
+      console.log('SRS WHEP 连接建立成功')
+      
+    } catch (err) {
+      console.error('WHEP 握手失败:', err)
+      ElMessage.error('WHEP 连接失败: ' + (err as Error).message)
+      throw err
+    }
+    
+  } catch (error) {
+    console.error('SRS WHEP 连接失败:', error)
+    ElMessage.error('连接SRS流失败，请检查地址是否正确')
+    isStreamConnected.value = false
+  }
+}
+
+// 等待ICE候选收集完成
+const waitForIceGathering = (pc: RTCPeerConnection) => {
+  return new Promise<void>(resolve => {
+    // 如果ICE收集已经完成，直接返回
+    if (pc.iceGatheringState === 'complete') {
+      resolve();
+      return;
+    }
+    
+    // 监听ICE收集状态变化
+    const checkState = () => {
+      if (pc.iceGatheringState === 'complete') {
+        pc.removeEventListener('icegatheringstatechange', checkState);
+        resolve();
+      }
+    };
+    
+    pc.addEventListener('icegatheringstatechange', checkState);
+    
+    // 超时处理，最多等待5秒
+    setTimeout(() => {
+      pc.removeEventListener('icegatheringstatechange', checkState);
+      resolve();
+    }, 5000);
+  });
+};
 
 // 直播状态 - TODO: 替换为API调用
 const liveStatus = ref({
@@ -157,10 +327,19 @@ const chatMessages = ref([
   { id: 5, user: "王老师", message: "是的，会讲到Seaborn的高级用法", time: "19:04" },
 ])
 
+// 滚动到底部
+const scrollToBottom = async () => {
+  await nextTick()
+  if (chatMessagesRef.value) {
+    chatMessagesRef.value.scrollTop = chatMessagesRef.value.scrollHeight
+  }
+}
+
 // 加载聊天历史
 const loadChatHistory = () => {
   // TODO: 从API获取聊天历史
   console.log('加载聊天历史')
+  scrollToBottom()
 }
 
 // 发送弹幕
@@ -188,12 +367,7 @@ const sendDanmu = () => {
   })
   
   // 滚动到底部
-  setTimeout(() => {
-    const chatContainer = document.querySelector('.chat-messages')
-    if (chatContainer) {
-      chatContainer.scrollTop = chatContainer.scrollHeight
-    }
-  }, 50)
+  scrollToBottom()
   
   danmuMessage.value = ''
   
@@ -247,7 +421,7 @@ h2 {
   overflow: hidden;
 }
 
-.video-placeholder {
+.video-stream {
   width: 100%;
   height: 100%;
   object-fit: cover;
