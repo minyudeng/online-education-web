@@ -300,14 +300,7 @@ const getMediaStream = async () => {
       });
     } else {
       // 屏幕共享模式
-      const displayStream = await navigator.mediaDevices.getDisplayMedia({
-        video: {
-          cursor: 'always' as any
-        },
-        audio: false // 大多数浏览器不支持屏幕共享的音频
-      });
-      
-      // 获取麦克风音频，稍后合并
+      // 先获取麦克风音频
       let audioStream;
       try {
         audioStream = await navigator.mediaDevices.getUserMedia({
@@ -318,36 +311,109 @@ const getMediaStream = async () => {
         });
       } catch (err) {
         console.warn('无法获取麦克风音频:', err);
-        // 继续使用屏幕共享
-        localStream.value = displayStream;
-        
-        // 设置视频元素源
-        if (localVideoRef.value) {
-          localVideoRef.value.srcObject = localStream.value;
-        }
-        
-        return true;
+        ElMessage.warning('未能获取麦克风音频，屏幕共享将无声音');
+        // 继续流程，但没有麦克风音频
       }
       
-      // 合并视频和音频轨道
-      const combinedStream = new MediaStream();
-      
-      // 添加屏幕共享的视频轨道
-      displayStream.getVideoTracks().forEach(track => {
-        combinedStream.addTrack(track);
-      });
-      
-      // 添加麦克风的音频轨道
-      audioStream.getAudioTracks().forEach(track => {
-        combinedStream.addTrack(track);
-      });
-      
-      localStream.value = combinedStream;
+      // 获取屏幕共享，提示用户共享系统音频
+      try {
+        const displayStream = await navigator.mediaDevices.getDisplayMedia({
+          video: {
+            frameRate: { ideal: 30 }
+          },
+          audio: true  // 简化为布尔值，避免类型错误
+        });
+        
+        // 为SRS 5优化的音频合并策略
+        // 创建新的MediaStream
+        const combinedStream = new MediaStream();
+        
+        // 添加屏幕共享的视频轨道
+        displayStream.getVideoTracks().forEach(track => {
+          combinedStream.addTrack(track);
+        });
+        
+        // 获取屏幕共享的音频轨道和麦克风音频轨道
+        const displayAudioTracks = displayStream.getAudioTracks();
+        const micAudioTracks = audioStream ? audioStream.getAudioTracks() : [];
+        
+        // 使用音频上下文创建混合音频
+        if ((displayAudioTracks.length > 0 || micAudioTracks.length > 0) && 
+            typeof AudioContext !== 'undefined') {
+          try {
+            // 创建音频上下文
+            const audioContext = new AudioContext();
+            
+            // 创建音频目标节点 - 这将是我们混合后的输出
+            const destination = audioContext.createMediaStreamDestination();
+            
+            // 如果有屏幕共享音频，添加到混音器
+            if (displayAudioTracks.length > 0) {
+              const displaySource = audioContext.createMediaStreamSource(
+                new MediaStream([displayAudioTracks[0]])
+              );
+              displaySource.connect(destination);
+              console.log('添加屏幕音频到混音器');
+            }
+            
+            // 如果有麦克风音频，添加到混音器
+            if (micAudioTracks.length > 0) {
+              const micSource = audioContext.createMediaStreamSource(
+                new MediaStream([micAudioTracks[0]])
+              );
+              micSource.connect(destination);
+              console.log('添加麦克风音频到混音器');
+            }
+            
+            // 将混合后的音频轨道添加到组合流
+            destination.stream.getAudioTracks().forEach(track => {
+              combinedStream.addTrack(track);
+              console.log('添加混合音频轨道到最终流');
+            });
+          } catch (mixError) {
+            console.error('音频混合失败，回退到基本方法:', mixError);
+            
+            // 回退策略：如果AudioContext失败，使用基本方法
+            if (displayAudioTracks.length > 0) {
+              combinedStream.addTrack(displayAudioTracks[0]);
+              console.log('回退：添加屏幕音频轨道');
+            }
+            
+            if (micAudioTracks.length > 0 && displayAudioTracks.length === 0) {
+              combinedStream.addTrack(micAudioTracks[0]);
+              console.log('回退：添加麦克风音频轨道');
+            }
+          }
+        } else {
+          // 不支持AudioContext或没有音频轨道时的回退处理
+          if (displayAudioTracks.length > 0) {
+            combinedStream.addTrack(displayAudioTracks[0]);
+            console.log('添加屏幕音频轨道(无混合)');
+          }
+          
+          if (micAudioTracks.length > 0 && displayAudioTracks.length === 0) {
+            combinedStream.addTrack(micAudioTracks[0]);
+            console.log('添加麦克风音频轨道(无混合)');
+          }
+        }
+        
+        localStream.value = combinedStream;
+      } catch (err) {
+        console.error('获取屏幕共享失败:', err);
+        ElMessage.error('获取屏幕共享失败');
+        return false;
+      }
     }
     
     // 设置视频元素源
     if (localVideoRef.value && localStream.value) {
       localVideoRef.value.srcObject = localStream.value;
+    }
+    
+    // 输出轨道信息用于调试
+    if (localStream.value) {
+      console.log('视频轨道数量:', localStream.value.getVideoTracks().length);
+      console.log('音频轨道数量:', localStream.value.getAudioTracks().length);
     }
     
     return true;
@@ -457,11 +523,11 @@ const waitForIceGathering = (pc: RTCPeerConnection) => {
     
     pc.addEventListener('icegatheringstatechange', checkState);
     
-    // 超时处理，最多等待5秒
+    // 超时处理，增加等待时间到10秒，以确保收集更多候选
     setTimeout(() => {
       pc.removeEventListener('icegatheringstatechange', checkState);
       resolve();
-    }, 5000);
+    }, 10000);
   });
 };
 
