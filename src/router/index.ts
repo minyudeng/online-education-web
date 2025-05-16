@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import Home from '../views/Home.vue'
 import useUserStore from '@/stores/user'
 import {ElMessage} from "element-plus";
+import MessageList from '@/views/Message/MessageList.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -86,6 +87,15 @@ const router = createRouter({
       }
     },
     {
+      path: '/message',
+      name: 'message',
+      component: MessageList,
+      meta: {
+        requiresAuth: true,
+        title: '我的消息'
+      }
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'notFound',
       component: () => import('../views/NotFound.vue'),
@@ -160,7 +170,7 @@ const router = createRouter({
           name: 'userSettings',
           component: () => import('../views/user/Settings.vue'),
           meta: { title: '账户设置' }
-        }
+        },
       ]
     },
     {

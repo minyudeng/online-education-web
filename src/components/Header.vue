@@ -7,6 +7,13 @@
         <span>在线教育平台</span>
       </div>
 
+      <!-- 消息图标 - 添加在logo后面 -->
+      <div v-if="userStore.isLoggedIn" class="message-icon-container" @click="goToMessage">
+        <el-badge :value="unreadMessageCount || ''" :max="99" :hidden="!unreadMessageCount">
+          <el-icon size="22"><Bell /></el-icon>
+        </el-badge>
+      </div>
+
       <!-- 搜索框 -->
       <div class="search">
         <el-input
@@ -94,11 +101,13 @@ import {
   SwitchButton,
   Key,
   Plus,
-  Operation
+  Operation,
+  Bell
 } from '@element-plus/icons-vue'
 import AuthDialog from "@/components/AuthDialog.vue"
 import useUserStore from '@/stores/user'
 import { logout as apiLogout } from '@/api/auth/auth'
+import messageService from '@/services/messageService'
 
 // 定义AuthDialog实例类型
 interface AuthDialogInstance {
@@ -128,7 +137,10 @@ const userInfo = ref({
   avatar: ''
 })
 
-// 在组件挂载时更新用户信息显示
+// 未读消息数量
+const unreadMessageCount = ref(0)
+
+// 在组件挂载时更新用户信息显示和获取未读消息数量
 onMounted(() => {
   console.log(1)
   // 如果正在处理登录重定向，清除标记并继续
@@ -143,6 +155,7 @@ onMounted(() => {
   // 从userStore获取用户信息
   if (userStore.isLoggedIn) {
     updateUserInfoDisplay()
+    fetchUnreadMessageCount() // 获取未读消息数量
   }
 })
 
@@ -152,6 +165,15 @@ const updateUserInfoDisplay = () => {
   userInfo.value = {
     name: userStore.userInfo.nickName || userStore.userInfo.userName || '用户',
     avatar: userStore.userInfo.avatar || '/src/assets/default-avatar.png'
+  }
+}
+
+// 获取未读消息数量
+const fetchUnreadMessageCount = async () => {
+  try {
+    unreadMessageCount.value = await messageService.getUnreadCount()
+  } catch (error) {
+    console.error('获取未读消息数量失败:', error)
   }
 }
 
@@ -168,6 +190,7 @@ const showRegister = () => {
 // 处理登录成功事件
 const handleLoginSuccess = (userData: UserData) => {
   updateUserInfoDisplay()
+  fetchUnreadMessageCount() // 登录成功后获取未读消息数量
 }
 
 // 退出登录
@@ -228,6 +251,11 @@ const goToHome = () => {
   router.push('/')
 }
 
+// 跳转到消息页面
+const goToMessage = () => {
+  router.push('/message')
+}
+
 // 处理搜索
 const handleSearch = () => {
   if (searchKeyword.value.trim()) {
@@ -286,6 +314,11 @@ const handleSearch = () => {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.message-icon-container {
+  cursor: pointer;
+  margin-left: 10px;
 }
 
 .search {
