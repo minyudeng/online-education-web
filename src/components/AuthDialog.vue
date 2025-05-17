@@ -93,13 +93,6 @@
             {{ countDown > 0 ? `${countDown}秒后重发` : '获取验证码' }}
           </el-button>
         </el-form-item>
-        <el-form-item prop="agreement">
-          <el-checkbox v-model="registerForm.agreement">
-            我已阅读并同意
-            <el-button type="text">《用户协议》</el-button>和
-            <el-button type="text">《隐私政策》</el-button>
-          </el-checkbox>
-        </el-form-item>
       </el-form>
       <template #footer>
         <span class="dialog-footer">
@@ -171,7 +164,6 @@ const registerForm = reactive({
   email: '',
   phone: '',
   captcha: '',
-  agreement: false
 })
 
 // 登录表单验证规则
@@ -221,18 +213,6 @@ const registerRules = reactive<FormRules>({
   captcha: [
     { required: true, message: '请输入验证码', trigger: 'blur' },
     { min: 6, max: 6, message: '验证码长度为6个数字', trigger: 'blur' }
-  ],
-  agreement: [
-    {
-      validator: (rule, value, callback) => {
-        if (!value) {
-          callback(new Error('请阅读并同意用户协议和隐私政策'))
-        } else {
-          callback()
-        }
-      },
-      trigger: 'change'
-    }
   ]
 })
 
