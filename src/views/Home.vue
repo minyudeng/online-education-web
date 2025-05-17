@@ -13,7 +13,7 @@
           </div>
         </div>
         <div class="hero-image">
-          <img src="" alt="学习插图">
+          <img src="/assets/学习插图.jpg" alt="学习插图">
         </div>
       </div>
     </section>

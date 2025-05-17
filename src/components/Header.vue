@@ -7,13 +7,6 @@
         <span>在线教育平台</span>
       </div>
 
-      <!-- 消息图标 - 添加在logo后面 -->
-      <div v-if="userStore.isLoggedIn" class="message-icon-container" @click="goToMessage">
-        <el-badge :value="unreadMessageCount || ''" :max="99" :hidden="!unreadMessageCount">
-          <el-icon size="22"><Bell /></el-icon>
-        </el-badge>
-      </div>
-
       <!-- 搜索框 -->
       <div class="search">
         <el-input
@@ -38,6 +31,12 @@
             <div class="user-info">
               <el-avatar :src="userInfo.avatar" :size="40" />
               <span class="username">{{ userInfo.name }}</span>
+              <!-- 消息图标 - 添加在用户名后面 -->
+              <div class="message-icon-container" @click.stop="goToMessage">
+                <el-badge :value="unreadMessageCount || ''" :max="99" :hidden="!unreadMessageCount">
+                  <el-icon size="22"><Bell /></el-icon>
+                </el-badge>
+              </div>
             </div>
             <template #dropdown>
               <el-dropdown-menu>
@@ -316,11 +315,6 @@ const handleSearch = () => {
   color: transparent;
 }
 
-.message-icon-container {
-  cursor: pointer;
-  margin-left: 10px;
-}
-
 .search {
   flex: 1;
   max-width: 500px;
@@ -411,6 +405,13 @@ const handleSearch = () => {
   margin-left: 8px;
   font-size: 14px;
   color: #555;
+}
+
+.message-icon-container {
+  cursor: pointer;
+  margin-left: 10px;
+  display: inline-flex;
+  align-items: center;
 }
 
 /* 响应式调整 */

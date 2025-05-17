@@ -22,7 +22,10 @@ const router = createRouter({
       path: '/course/:id',
       name: 'courseDetail',
       component: () => import('../views/Course.vue'),
-      meta: { title: '课程详情' }
+      meta: {
+        requiresAuth: true,
+        title: '课程详情'
+      }
     },
     {
       path: '/payment/pay',
@@ -207,12 +210,6 @@ const router = createRouter({
           name: 'sectionEdit',
           component: () => import('../views/teacher/courses/sections/SectionEdit.vue'),
           meta: { title: '编辑小节' }
-        },
-        {
-          path: 'students',
-          name: 'teacherStudents',
-          component: () => import('../views/teacher/students/StudentManagement.vue'),
-          meta: { title: '学生管理' }
         },
         {
           path: 'assignments',

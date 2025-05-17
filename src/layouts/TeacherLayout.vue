@@ -91,7 +91,6 @@ import {
 const menuItems = ref([
   { key: "dashboard", label: "仪表盘", icon: Home },
   { key: 'courses', label: '课程管理', icon: BookIcon },
-  { key: 'students', label: '学生管理', icon: UsersIcon },
   { key: 'assignments', label: '作业管理', icon: ClipboardIcon },
 ]);
 const route = useRoute()

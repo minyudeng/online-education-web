@@ -270,7 +270,6 @@
                   <div class="table-cell email-col">邮箱</div>
                   <div class="table-cell date-col">加入日期</div>
                   <div class="table-cell progress-col">学习进度</div>
-                  <div class="table-cell actions-col">操作</div>
                 </div>
                 <div 
                   v-for="student in courseData.students" 
@@ -294,34 +293,6 @@
                         :show-text="false"
                       />
                       <span class="progress-text">{{ student.progress }}%</span>
-                    </div>
-                  </div>
-                  <div class="table-cell actions-col">
-                    <div class="action-buttons">
-                      <el-button text circle>
-                        <message-square />
-                      </el-button>
-                      <el-dropdown trigger="click">
-                        <el-button text circle>
-                          <more-horizontal />
-                        </el-button>
-                        <template #dropdown>
-                          <el-dropdown-menu>
-                            <el-dropdown-item>
-                              <users class="dropdown-icon" />
-                              查看详情
-                            </el-dropdown-item>
-                            <el-dropdown-item>
-                              <file-text class="dropdown-icon" />
-                              查看作业
-                            </el-dropdown-item>
-                            <el-dropdown-item divided class="danger-item">
-                              <trash class="dropdown-icon" />
-                              移除学生
-                            </el-dropdown-item>
-                          </el-dropdown-menu>
-                        </template>
-                      </el-dropdown>
                     </div>
                   </div>
                 </div>
@@ -643,7 +614,8 @@ import {
   removeSection,
   updateChapter,
   updateCourse,
-  deleteCourse
+  deleteCourse,
+  getCourseStudents
 } from "@/api/course.ts";
 import { getCategoryTree } from "@/api/course-category.ts";
 import { ElMessageBox, ElMessage } from 'element-plus'
@@ -707,68 +679,6 @@ const form = ref({
   isPublished: 0,
 })
 
-// 获取课程数据
-const fetchCourseData = async () => {
-  try {
-    const id = typeof courseId === 'string' ? parseInt(courseId) : -1;
-    const data = await getCourseData(id);
-    courseData.value = data;
-    
-    // 表单更新
-    form.value.title = courseData.value.title;
-    form.value.description = courseData.value.description;
-    form.value.categoryId = courseData.value.categoryId;
-    form.value.level = courseData.value.level || 1;
-    form.value.price = courseData.value.price || 0;
-    form.value.isPublished = courseData.value.status === 2;
-
-  } catch (error) {
-    console.error("获取课程数据失败:", error);
-  }
-}
-
-// 加载课程分类
-const fetchCategories = async () => {
-  loadingCategories.value = true;
-  try {
-    const data = await getCategoryTree();
-    // 将树结构扁平化为选项列表
-    categoryOptions.value = flattenCategoryTree(data);
-  } catch (error) {
-    console.error('获取课程分类失败:', error);
-    ElMessage.error('获取课程分类失败，请刷新重试');
-  } finally {
-    loadingCategories.value = false;
-  }
-};
-
-// 扁平化分类树为一维数组，添加缩进标识符
-const flattenCategoryTree = (categories: CourseCategory[], level: number = 0): CourseCategory[] => {
-  let result: CourseCategory[] = [];
-  
-  categories.forEach(category => {
-    // 添加前缀以显示层级关系
-    const prefix = level > 0 ? '　'.repeat(level) + '└ ' : '';
-    result.push({
-      ...category,
-      name: prefix + category.name
-    });
-    
-    // 如果有子分类，递归添加
-    if (category.children && category.children.length > 0) {
-      result = result.concat(flattenCategoryTree(category.children, level + 1));
-    }
-  });
-  
-  return result;
-};
-
-// 初始化时获取数据
-onMounted(async () => {
-  await fetchCourseData()
-  await fetchCategories()
-})
-
 // 课程数据
 const courseData = ref({
   id: courseId,
@@ -780,43 +690,10 @@ const courseData = ref({
   studentCount: 0,
   lastUpdated: "",
   coverImage: "",
-  chapters: [
-    {
-      id: 1,
-      title: "课程介绍",
-      sections: [
-        { id: 1, title: "课程概述", duration: "10:15", isFree: true },
-        { id: 2, title: "学习路径", duration: "08:30", isFree: true },
-        { id: 3, title: "环境搭建", duration: "15:45", isFree: true },
-      ],
-    },
-    {
-      id: 2,
-      title: "Python 基础",
-      sections: [
-        { id: 4, title: "Python 语法入门", duration: "20:10", isFree: false },
-        { id: 5, title: "数据类型与变量", duration: "18:25", isFree: false },
-        { id: 6, title: "控制流与循环", duration: "22:30", isFree: false },
-        { id: 7, title: "函数与模块", duration: "25:15", isFree: false },
-      ],
-    },
-    {
-      id: 3,
-      title: "数据处理基础",
-      sections: [
-        { id: 8, title: "NumPy 入门", duration: "30:20", isFree: false },
-        { id: 9, title: "Pandas 基础", duration: "35:45", isFree: false },
-        { id: 10, title: "数据清洗技巧", duration: "28:15", isFree: false },
-      ],
-    },
-  ],
-  students: [
-    { id: 1, name: "李明", email: "liming@example.com", progress: 75, joinDate: "2023-09-15" },
-    { id: 2, name: "张华", email: "zhanghua@example.com", progress: 60, joinDate: "2023-09-20" },
-    { id: 3, name: "王芳", email: "wangfang@example.com", progress: 90, joinDate: "2023-09-10" },
-    { id: 4, name: "刘强", email: "liuqiang@example.com", progress: 40, joinDate: "2023-10-05" },
-    { id: 5, name: "赵敏", email: "zhaomin@example.com", progress: 85, joinDate: "2023-09-18" },
-  ],
+  level: 1,
+  price: 0,
+  chapters: [],
+  students: []
 })
 
 // 最近活动
@@ -1193,6 +1070,82 @@ const handleDeleteCourse = async () => {
     ElMessage.error(typeof error === 'string' ? error : '删除课程失败，请重试');
   }
 }
+
+// 获取课程数据
+const fetchCourseData = async () => {
+  try {
+    const id = typeof courseId === 'string' ? parseInt(courseId) : -1;
+    const data = await getCourseData(id);
+    courseData.value = data;
+    
+    // 表单更新
+    form.value.title = courseData.value.title;
+    form.value.description = courseData.value.description;
+    form.value.categoryId = courseData.value.categoryId;
+    form.value.level = courseData.value.level || 1;
+    form.value.price = courseData.value.price || 0;
+    form.value.isPublished = courseData.value.status === 2;
+
+    // 获取课程学生
+    await fetchCourseStudents();
+  } catch (error) {
+    console.error("获取课程数据失败:", error);
+  }
+}
+
+// 获取课程学生
+const fetchCourseStudents = async () => {
+  try {
+    const id = typeof courseId === 'string' ? parseInt(courseId) : -1;
+    const students = await getCourseStudents(id);
+    courseData.value.students = students;
+  } catch (error) {
+    console.error("获取课程学生失败:", error);
+    ElMessage.error("获取课程学生失败，请刷新重试");
+  }
+}
+
+// 加载课程分类
+const fetchCategories = async () => {
+  loadingCategories.value = true;
+  try {
+    const data = await getCategoryTree();
+    // 将树结构扁平化为选项列表
+    categoryOptions.value = flattenCategoryTree(data);
+  } catch (error) {
+    console.error('获取课程分类失败:', error);
+    ElMessage.error('获取课程分类失败，请刷新重试');
+  } finally {
+    loadingCategories.value = false;
+  }
+};
+
+// 扁平化分类树为一维数组，添加缩进标识符
+const flattenCategoryTree = (categories: CourseCategory[], level: number = 0): CourseCategory[] => {
+  let result: CourseCategory[] = [];
+  
+  categories.forEach(category => {
+    // 添加前缀以显示层级关系
+    const prefix = level > 0 ? '　'.repeat(level) + '└ ' : '';
+    result.push({
+      ...category,
+      name: prefix + category.name
+    });
+    
+    // 如果有子分类，递归添加
+    if (category.children && category.children.length > 0) {
+      result = result.concat(flattenCategoryTree(category.children, level + 1));
+    }
+  });
+  
+  return result;
+};
+
+// 初始化时获取数据
+onMounted(async () => {
+  await fetchCourseData()
+  await fetchCategories()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -1737,7 +1690,7 @@ const handleDeleteCourse = async () => {
 
 .table-header {
   display: grid;
-  grid-template-columns: 1fr 1.5fr 1fr 1.5fr 0.8fr;
+  grid-template-columns: 1fr 1.5fr 1fr 1.5fr;
   border-bottom: 1px solid #e4e7ed;
   background-color: #f8f9fa;
   font-weight: 500;
@@ -1746,7 +1699,7 @@ const handleDeleteCourse = async () => {
 
 .table-row {
   display: grid;
-  grid-template-columns: 1fr 1.5fr 1fr 1.5fr 0.8fr;
+  grid-template-columns: 1fr 1.5fr 1fr 1.5fr;
   border-bottom: 1px solid #e4e7ed;
 }
 
@@ -1776,15 +1729,9 @@ const handleDeleteCourse = async () => {
   flex: 1;
 }
 
-.action-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 4px;
-}
-
 @media (max-width: 992px) {
   .table-header, .table-row {
-    grid-template-columns: 1fr 1.5fr 1fr 1fr;
+    grid-template-columns: 1fr 1.5fr 1fr;
   }
   
   .email-col {

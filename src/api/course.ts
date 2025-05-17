@@ -150,3 +150,11 @@ export const calculateCourseProgress = (courseId: number) => {
 export const getRecommendCourseCardList = () => {
   return request.get<CourseCardVO[]>(`/course/recommend/card-list`)
 }
+
+/**
+ * 获取课程学生列表
+ * @param courseId 课程ID
+ */
+export function getCourseStudents(courseId: number) {
+  return request.get(`/course/students/${courseId}`)
+}
