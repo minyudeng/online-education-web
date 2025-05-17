@@ -382,7 +382,6 @@ const sendDanmu = () => {
 .live-container {
   max-width: 1600px;
   margin: 0 auto;
-  padding: 30px 20px;
 }
 
 h2 {
@@ -410,12 +409,13 @@ h2 {
 
 .live-video-container {
   flex: 1;
+  min-width: 0; /* 防止flex挤压 */
 }
 
 .video-wrapper {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: 100%; /* 改为100%填充容器 */
   background-color: #000;
   border-radius: 8px;
   overflow: hidden;
@@ -424,13 +424,12 @@ h2 {
 .video-stream {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .danmu-container {
   position: absolute;
   inset: 0;
-  overflow: hidden;
   pointer-events: none;
 }
 
@@ -596,4 +595,4 @@ h2 {
   line-height: 1.6;
   color: var(--el-text-color-regular);
 }
-</style> 
+</style>

@@ -10,7 +10,7 @@
           <el-tag :type="liveInfo.isLive ? 'danger' : 'info'" size="small">
             {{ liveInfo.isLive ? '直播中' : '未开播' }}
           </el-tag>
-          
+
           <div class="viewers" v-if="liveInfo.isLive">
             <User class="icon" />
             <span>{{ liveInfo.viewers }} 人观看</span>
@@ -713,7 +713,6 @@ onMounted(() => {
   gap: 15px;
   height: calc(100vh - 300px);
   min-height: 500px;
-  max-height: 700px;
 }
 
 .live-controls-panel {
@@ -938,5 +937,11 @@ onMounted(() => {
   gap: 10px;
   background-color: var(--el-bg-color);
   border-top: 1px solid var(--el-border-color);
+}
+
+.local-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 </style> 
