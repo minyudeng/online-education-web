@@ -109,7 +109,7 @@ import useUserStore from '@/stores/user'
 import { ElMessage } from 'element-plus'
 import LiveTeacher from './LiveTeacher.vue'
 import LiveWebSocket from '@/services/websocket/LiveWebSocket'
-import type { ChatMessage, WebSocketMessage } from '@/services/websocket/LiveWebSocket'
+import type { ChatMessage, WebSocketMessage, LiveInfoMessage, LiveStatusMessage } from '@/services/websocket/LiveWebSocket'
 
 // 修改聊天消息类型定义
 interface DisplayMessage extends ChatMessage {
@@ -148,11 +148,6 @@ onMounted(async () => {
   
   // TODO: 获取直播状态和聊天记录
   loadChatHistory()
-  
-  // 如果当前是直播状态，自动连接直播
-  if (liveStatus.value.isLive) {
-    connectToLiveStream()
-  }
   
   // WebSocket连接
   liveWebSocket = new LiveWebSocket(courseId.value)
@@ -212,9 +207,42 @@ onMounted(async () => {
       }
       
       scrollToBottom();
+    } else if (msg.type === 'liveInfo') {
+      // 处理直播信息更新
+      const liveInfoMsg = msg as LiveInfoMessage;
+      liveStatus.value.title = liveInfoMsg.title;
+      liveStatus.value.instructor = liveInfoMsg.instructor;
+      
+      // 更新直播描述
+      liveDescription.value = `${liveInfoMsg.title} - ${liveInfoMsg.description}`;
+      
+      ElMessage.info('直播信息已更新');
+    } else if (msg.type === 'liveStatus') {
+      // 处理直播状态更新
+      const liveStatusMsg = msg as LiveStatusMessage;
+      liveStatus.value.isLive = liveStatusMsg.isLive;
+      
+      if (liveStatusMsg.isLive) {
+        // 直播开始
+        ElMessage.success('直播已开始，正在连接...');
+        connectToLiveStream();
+      } else {
+        // 直播结束
+        ElMessage.info('直播已结束');
+        isStreamConnected.value = false;
+        if (peerConnection.value) {
+          peerConnection.value.close();
+          peerConnection.value = null;
+        }
+      }
     }
     // 观看人数消息已在onViewers回调中处理
-  })
+  });
+  
+  // 如果当前是直播状态，自动连接直播
+  if (liveStatus.value.isLive) {
+    connectToLiveStream();
+  }
 })
 
 // 自动连接到直播流

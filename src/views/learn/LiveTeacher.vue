@@ -690,6 +690,10 @@ const startLive = async () => {
   // 更新直播状态
   liveInfo.value.isLive = true;
   liveInfo.value.startTime = new Date().toLocaleString();
+  
+  // 发送直播状态更新消息
+  sendLiveStatusUpdate(true);
+  
   ElMessage.success('直播已开始');
 };
 
@@ -710,7 +714,23 @@ const endLive = async () => {
   // 更新直播状态
   liveInfo.value.isLive = false;
   liveInfo.value.endTime = new Date().toLocaleString();
+  
+  // 发送直播状态更新消息
+  sendLiveStatusUpdate(false);
+  
   ElMessage.success('直播已结束');
+};
+
+// 发送直播状态更新
+const sendLiveStatusUpdate = (isLive: boolean) => {
+  if (!liveWebSocket) return;
+  
+  const statusMessage = {
+    type: 'liveStatus',
+    isLive: isLive
+  };
+  
+  liveWebSocket.send(JSON.stringify(statusMessage));
 };
 
 // 编辑直播信息
@@ -720,9 +740,22 @@ const editLiveInfo = () => {
 
 // 保存直播信息
 const saveLiveInfo = async () => {
-  // TODO: 调用API保存直播信息
-  ElMessage.success('直播信息已更新');
-  showLiveForm.value = false;
+  // 构建直播信息消息
+  const liveInfoMessage = {
+    type: 'liveInfo',
+    title: liveInfo.value.title,
+    description: liveInfo.value.description,
+    instructor: userStore.userInfo.nickName || '老师'
+  };
+  
+  // 通过WebSocket发送
+  if (liveWebSocket) {
+    liveWebSocket.send(JSON.stringify(liveInfoMessage));
+    ElMessage.success('直播信息已更新');
+    showLiveForm.value = false;
+  } else {
+    ElMessage.error('WebSocket连接失败，无法更新直播信息');
+  }
 };
 
 // 切换全屏

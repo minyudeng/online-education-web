@@ -13,8 +13,23 @@ export interface ViewersMessage {
     count: number;
 }
 
+// 直播信息消息
+export interface LiveInfoMessage {
+    type: 'liveInfo';
+    title: string;
+    description: string;
+    instructor: string;
+    [key: string]: any; // 允许其他额外字段
+}
+
+// 直播状态消息
+export interface LiveStatusMessage {
+    type: 'liveStatus';
+    isLive: boolean;
+}
+
 // 合并消息类型
-export type WebSocketMessage = ChatMessage | ViewersMessage | string;
+export type WebSocketMessage = ChatMessage | ViewersMessage | LiveInfoMessage | LiveStatusMessage | string;
 
 class LiveWebSocket {
     private ws: WebSocket | null = null;
