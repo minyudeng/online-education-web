@@ -50,6 +50,12 @@
     
     <!-- 主要内容区域 -->
     <el-main class="main-content">
+      <!-- 课程内容标题和描述 - 移到视频上方 -->
+      <div class="section-header">
+        <h2>{{ currentSection.title }}</h2>
+        <p class="section-description">{{ currentSection.description }}</p>
+      </div>
+      
       <!-- 视频播放器 - 只在有视频URL时显示 -->
       <div v-if="currentSection.videoUrl" class="video-player">
         <div class="video-container">
@@ -78,11 +84,8 @@
         </div>
       </div>
       
-      <!-- 课程内容 -->
+      <!-- 课程内容详情 -->
       <div class="section-content">
-        <h2>{{ currentSection.title }}</h2>
-        <p class="section-description">{{ currentSection.description }}</p>
-        
         <el-divider />
         
         <!-- 附件列表 -->
@@ -821,17 +824,17 @@ onUnmounted(() => {
 }
 
 .course-sidebar {
-  border-right: 1px solid var(--el-border-color-light);
+  border-right: 1px solid #e8f5e9;
   background-color: #fff;
   overflow-y: auto;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 12px rgba(0, 150, 80, 0.08);
   transition: all 0.3s ease;
 }
 
 .sidebar-header {
   padding: 20px;
-  border-bottom: 1px solid var(--el-border-color-light);
-  background-color: var(--el-color-primary-light-9);
+  border-bottom: 1px solid #e8f5e9;
+  background-color: #e8f5e9;
   position: sticky;
   top: 0;
   z-index: 10;
@@ -842,7 +845,7 @@ onUnmounted(() => {
   font-size: 18px;
   font-weight: 600;
   margin-bottom: 14px;
-  color: var(--el-color-primary-dark-2);
+  color: #2e7d32;
 }
 
 .progress-container {
@@ -855,7 +858,7 @@ onUnmounted(() => {
 .progress-text {
   font-size: 13px;
   font-weight: 600;
-  color: var(--el-color-primary);
+  color: #388e3c;
 }
 
 .custom-collapse {
@@ -865,17 +868,17 @@ onUnmounted(() => {
   :deep(.el-collapse-item__header) {
     padding: 14px 18px;
     font-weight: 600;
-    border-bottom: 1px solid var(--el-border-color-lighter);
+    border-bottom: 1px solid #e8f5e9;
     transition: all 0.2s ease;
     
     &:hover {
-      background-color: var(--el-color-primary-light-9);
+      background-color: #f1f8e9;
     }
   }
   
   :deep(.el-collapse-item__content) {
     padding-bottom: 0;
-    background-color: #fafbfc;
+    background-color: #fafff5;
   }
 }
 
@@ -893,19 +896,19 @@ onUnmounted(() => {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background-color: #f0f2f5;
-  border: 1px solid var(--el-border-color);
+  background-color: #f0f7e6;
+  border: 1px solid #c8e6c9;
   font-size: 13px;
   font-weight: 600;
-  color: var(--el-text-color-regular);
+  color: #388e3c;
   transition: all 0.3s ease;
 }
 
 .chapter-index.completed {
-  background-color: var(--el-color-success);
-  border-color: var(--el-color-success);
+  background-color: #4caf50;
+  border-color: #4caf50;
   color: white;
-  box-shadow: 0 2px 6px rgba(0, 128, 0, 0.2);
+  box-shadow: 0 2px 6px rgba(76, 175, 80, 0.3);
 }
 
 .section-list {
@@ -925,15 +928,15 @@ onUnmounted(() => {
 }
 
 .section-item:hover {
-  background-color: var(--el-color-primary-light-9);
+  background-color: #e8f5e9;
   transform: translateX(4px);
 }
 
 .section-item.active {
-  background-color: var(--el-color-primary-light-8);
-  color: var(--el-color-primary-dark-2);
+  background-color: #c8e6c9;
+  color: #2e7d32;
   font-weight: 500;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(76, 175, 80, 0.15);
 }
 
 .section-left {
@@ -958,13 +961,13 @@ onUnmounted(() => {
 }
 
 .completed {
-  color: var(--el-color-success);
+  color: #4caf50;
 }
 
 .duration {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
-  background-color: #f5f7fa;
+  color: #388e3c;
+  background-color: #e8f5e9;
   padding: 2px 6px;
   border-radius: 10px;
 }
@@ -976,7 +979,7 @@ onUnmounted(() => {
   width: 100%;
   background-color: #fff;
   border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 2px 12px rgba(76, 175, 80, 0.08);
 }
 
 .icon {
@@ -989,7 +992,10 @@ onUnmounted(() => {
 }
 
 .video-player {
-  margin-bottom: 40px;
+  margin-bottom: 30px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(76, 175, 80, 0.1);
 }
 
 .video-container {
@@ -999,7 +1005,7 @@ onUnmounted(() => {
   background-color: #000;
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 8px 20px rgba(76, 175, 80, 0.15);
 }
 
 .video-element {
@@ -1026,7 +1032,7 @@ onUnmounted(() => {
 .play-button {
   width: 70px;
   height: 70px;
-  background-color: rgba(255, 255, 255, 0.15);
+  background-color: rgba(76, 175, 80, 0.15);
   border: 2px solid rgba(255, 255, 255, 0.5);
   color: white;
   transition: all 0.3s ease;
@@ -1035,8 +1041,8 @@ onUnmounted(() => {
 
 .play-button:hover {
   transform: scale(1.1);
-  background-color: rgba(255, 255, 255, 0.25);
-  box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+  background-color: rgba(76, 175, 80, 0.25);
+  box-shadow: 0 0 30px rgba(76, 175, 80, 0.5);
 }
 
 .video-controls {
@@ -1087,14 +1093,16 @@ onUnmounted(() => {
   width: 70px;
 }
 
-.section-content {
-  max-width: 100%;
+.section-header {
+  margin-bottom: 25px;
+  position: relative;
+  padding-bottom: 5px;
 }
 
-.section-content h2 {
+.section-header h2 {
   font-size: 28px;
   margin-bottom: 16px;
-  color: var(--el-color-primary-dark-2);
+  color: #2e7d32;
   font-weight: 600;
   position: relative;
   padding-bottom: 10px;
@@ -1106,31 +1114,55 @@ onUnmounted(() => {
     left: 0;
     width: 60px;
     height: 3px;
-    background-color: var(--el-color-primary);
+    background-color: #4caf50;
     border-radius: 3px;
   }
 }
 
 .section-description {
-  color: var(--el-text-color-secondary);
-  margin-bottom: 25px;
+  color: #546e7a;
+  margin-bottom: 5px;
   font-size: 15px;
   line-height: 1.6;
+}
+
+.section-content {
+  max-width: 100%;
+}
+
+.section-content h2 {
+  font-size: 22px;
+  margin-bottom: 16px;
+  color: #2e7d32;
+  font-weight: 600;
+  position: relative;
+  padding-bottom: 8px;
+  
+  &:after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 40px;
+    height: 3px;
+    background-color: #4caf50;
+    border-radius: 3px;
+  }
 }
 
 .attachments-section, .transcript-section {
   margin-top: 30px;
   margin-bottom: 30px;
-  background-color: #f9fafc;
+  background-color: #f9fbf5;
   padding: 25px;
   border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 2px 8px rgba(76, 175, 80, 0.05);
 }
 
 .attachments-section h3, .transcript-section h3 {
   font-size: 20px;
   margin-bottom: 18px;
-  color: var(--el-color-primary-dark-2);
+  color: #2e7d32;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -1141,17 +1173,17 @@ onUnmounted(() => {
     display: inline-block;
     width: 4px;
     height: 18px;
-    background-color: var(--el-color-primary);
+    background-color: #4caf50;
     border-radius: 2px;
   }
 }
 
 .attachment-list {
   margin-top: 16px;
-  border: 1px solid var(--el-border-color-light);
+  border: 1px solid #e8f5e9;
   border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 3px 15px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 3px 15px rgba(76, 175, 80, 0.04);
   max-width: 100%;
   background-color: #fff;
 }
@@ -1161,7 +1193,7 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  border-bottom: 1px solid #e8f5e9;
   transition: all 0.2s ease;
   
   &:last-child {
@@ -1169,7 +1201,7 @@ onUnmounted(() => {
   }
   
   &:hover {
-    background-color: var(--el-color-primary-light-9);
+    background-color: #f1f8e9;
     transform: translateY(-2px);
   }
 }
@@ -1192,7 +1224,7 @@ onUnmounted(() => {
 .attachment-name {
   font-weight: 600;
   margin: 0;
-  color: var(--el-text-color-primary);
+  color: #2e7d32;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1201,7 +1233,7 @@ onUnmounted(() => {
 
 .attachment-meta {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: #689f38;
   margin: 0;
   margin-top: 6px;
   display: flex;
@@ -1213,7 +1245,7 @@ onUnmounted(() => {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background-color: var(--el-color-info-light-5);
+    background-color: #a5d6a7;
     margin-right: 6px;
   }
 }
@@ -1224,11 +1256,11 @@ onUnmounted(() => {
 }
 
 .transcript-container {
-  border: 1px solid var(--el-border-color-light);
+  border: 1px solid #e8f5e9;
   border-radius: 10px;
   padding: 20px;
   background-color: #fff;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 3px 12px rgba(76, 175, 80, 0.04);
 }
 
 .transcript-content {
@@ -1241,21 +1273,21 @@ onUnmounted(() => {
   font-size: 1.6em;
   margin: 1em 0 0.5em;
   font-weight: 600;
-  color: var(--el-color-primary-dark-2);
+  color: #2e7d32;
 }
 
 .transcript-content :deep(h2) {
   font-size: 1.4em;
   margin: 0.8em 0 0.5em;
   font-weight: 600;
-  color: var(--el-color-primary-dark-1);
+  color: #388e3c;
 }
 
 .transcript-content :deep(h3) {
   font-size: 1.2em;
   margin: 0.8em 0 0.5em;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  color: #43a047;
 }
 
 .transcript-content :deep(p) {
@@ -1276,51 +1308,51 @@ onUnmounted(() => {
 
 .transcript-content :deep(em) {
   font-style: italic;
-  color: var(--el-color-info-dark-2);
+  color: #558b2f;
 }
 
 .transcript-content :deep(strong) {
   font-weight: 600;
-  color: var(--el-color-primary-dark-2);
+  color: #2e7d32;
 }
 
 .transcript-content :deep(u) {
   text-decoration: underline;
-  text-decoration-color: var(--el-color-primary-light-5);
+  text-decoration-color: #a5d6a7;
   text-decoration-thickness: 2px;
 }
 
 .transcript-content :deep(blockquote) {
-  border-left: 4px solid var(--el-color-primary-light-5);
+  border-left: 4px solid #a5d6a7;
   padding: 0.8em 1.2em;
   margin: 1.5em 0;
-  background-color: var(--el-fill-color-lighter);
+  background-color: #f1f8e9;
   border-radius: 0 6px 6px 0;
   font-style: italic;
-  color: var(--el-text-color-secondary);
+  color: #558b2f;
 }
 
 .transcript-content :deep(code) {
   font-family: 'Courier New', monospace;
-  background-color: var(--el-fill-color-light);
+  background-color: #e8f5e9;
   padding: 0.2em 0.5em;
   border-radius: 4px;
   font-size: 0.9em;
-  color: var(--el-color-danger);
+  color: #2e7d32;
 }
 
 .transcript-content :deep(pre) {
-  background-color: #282c34;
+  background-color: #1b5e20;
   padding: 1.2em;
   border-radius: 8px;
   overflow-x: auto;
   margin: 1.2em 0;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 12px rgba(76, 175, 80, 0.1);
 }
 
 .transcript-content :deep(pre code) {
   background-color: transparent;
-  color: #abb2bf;
+  color: #e8f5e9;
   padding: 0;
 }
 
@@ -1328,10 +1360,10 @@ onUnmounted(() => {
   background-color: rgba(255, 255, 255, 0.3);
 }
 :deep(.el-slider__bar) {
-  background-color: var(--el-color-primary);
+  background-color: #4caf50;
 }
 :deep(.el-slider__button) {
-  border-color: var(--el-color-primary);
+  border-color: #4caf50;
 }
 
 :deep(.el-tag) {
@@ -1343,12 +1375,19 @@ onUnmounted(() => {
   
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 2px 8px rgba(76, 175, 80, 0.15);
   }
 }
 
 :deep(.el-divider) {
   margin: 30px 0;
+  border-color: #e8f5e9;
+}
+
+:deep(.el-progress) {
+  .el-progress-bar__inner {
+    background-color: #4caf50 !important;
+  }
 }
 
 /* 适配移动设备 */

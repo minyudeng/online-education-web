@@ -150,7 +150,7 @@ const updateCourseInfo = (info: CourseInfo) => {
 <style scoped>
 .learn-layout {
   padding-top: 60px;
-  height: 100vh;
+  min-height: 100vh - 60px;
   display: flex;
   flex-direction: column;
 }
@@ -216,7 +216,7 @@ const updateCourseInfo = (info: CourseInfo) => {
 
 .content-container {
   flex: 1;
-  overflow: hidden;
+  overflow: auto;
   display: flex;
   flex-direction: column;
 }

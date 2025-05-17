@@ -418,6 +418,8 @@ onMounted(() => {
   min-width: 1200px;
   margin: 0 auto;
   padding: 30px 20px;
+  height: auto;
+  overflow: visible;
 }
 
 h2 {
@@ -432,6 +434,7 @@ h2 {
 
 .assignments-grid {
   margin-bottom: 30px;
+  height: auto;
 }
 
 .el-col {
@@ -656,5 +659,12 @@ h2 {
   background-color: var(--el-fill-color-light);
   padding: 10px;
   border-radius: 4px;
+}
+
+@media (max-width: 1200px) {
+  .assignments-container {
+    min-width: auto;
+    width: 100%;
+  }
 }
 </style> 
