@@ -142,6 +142,14 @@ class LiveWebSocket {
         this.onViewersCallback = cb;
     }
 
+    /**
+     * 检查WebSocket是否处于已连接状态
+     * @returns {boolean} WebSocket是否已连接并打开
+     */
+    isConnected(): boolean {
+        return this.ws !== null && this.ws.readyState === WebSocket.OPEN;
+    }
+
     close() {
         // 关闭重连定时器
         if (this.reconnectTimer) {

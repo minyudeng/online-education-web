@@ -5,11 +5,11 @@
       <el-tag :type="liveStatus.isLive ? 'danger' : 'info'">
         {{ liveStatus.isLive ? '直播中' : '未开播' }}
       </el-tag>
-      <span class="live-info">
-        {{ liveStatus.isLive 
-          ? `${liveStatus.viewers} 人正在观看` 
-          : `直播时间: ${liveStatus.startTime}` 
-        }}
+      <span class="live-info" v-if="liveStatus.isLive">
+        {{ `${liveStatus.viewers} 人正在观看` }}
+      </span>
+      <span class="live-description-text" v-if="liveDescription">
+        - {{ liveDescription }}
       </span>
     </div>
     
@@ -46,10 +46,9 @@
           <div v-if="!isStreamConnected" class="live-offline-mask">
             <div class="offline-info">
               <h3>{{ liveStatus.isLive ? '连接中...' : '直播未开始' }}</h3>
-              <p v-if="!liveStatus.isLive">预计开始时间: {{ liveStatus.startTime }}</p>
-              <p v-else>
+              <div v-if="liveStatus.isLive">
                 <el-button type="primary" @click="connectToLiveStream">连接直播</el-button>
-              </p>
+              </div>
             </div>
           </div>
           
@@ -91,12 +90,6 @@
           </el-form>
         </div>
       </div>
-    </div>
-    
-    <!-- 直播内容说明 -->
-    <div class="live-description">
-      <h3>直播内容</h3>
-      <p>{{ liveDescription }}</p>
     </div>
   </div>
 </template>
@@ -210,11 +203,18 @@ onMounted(async () => {
     } else if (msg.type === 'liveInfo') {
       // 处理直播信息更新
       const liveInfoMsg = msg as LiveInfoMessage;
+      console.log('收到直播信息更新:', liveInfoMsg);
+      
+      // 更新直播标题和教师
       liveStatus.value.title = liveInfoMsg.title;
       liveStatus.value.instructor = liveInfoMsg.instructor;
       
       // 更新直播描述
-      liveDescription.value = `${liveInfoMsg.title} - ${liveInfoMsg.description}`;
+      if (liveInfoMsg.description) {
+        // 直接赋值描述，而不是拼接
+        liveDescription.value = liveInfoMsg.description;
+        console.log('更新后的直播描述:', liveDescription.value);
+      }
       
       ElMessage.info('直播信息已更新');
     } else if (msg.type === 'liveStatus') {
@@ -392,19 +392,16 @@ const waitForIceGathering = (pc: RTCPeerConnection) => {
 
 // 直播状态 - TODO: 替换为API调用
 const liveStatus = ref({
-  isLive: true,
-  title: "Python数据可视化实战",
-  startTime: "2023-11-18 19:00",
-  viewers: 128,
-  instructor: "王老师",
+  isLive: false,
+  title: "",
+  startTime: "",
+  viewers: 0,
+  instructor: "",
   instructorAvatar: "/placeholder.svg",
 })
 
 // 直播描述
-const liveDescription = ref(
-  `${liveStatus.value.title} - 本次直播将深入讲解Python数据可视化的实战技巧，包括Matplotlib和Seaborn库的高级用法，` +
-  `以及如何创建交互式数据可视化。直播结束后，录制视频将上传至课程资料中供学习。`
-)
+const liveDescription = ref("");
 
 // 定义弹幕类型
 interface DanmuItem {
@@ -487,6 +484,16 @@ h2 {
 .live-info {
   font-size: 14px;
   color: var(--el-text-color-secondary);
+  margin-right: 8px;
+}
+
+.live-description-text {
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .live-content {
@@ -496,14 +503,14 @@ h2 {
 }
 
 .live-video-container {
-  flex: 1;
-  min-width: 0; /* 防止flex挤压 */
+  width: 880px;
+  height: 500px;
 }
 
 .video-wrapper {
   position: relative;
   width: 100%;
-  height: 100%; /* 改为100%填充容器 */
+  height: 100%;
   background-color: #000;
   border-radius: 8px;
   overflow: hidden;

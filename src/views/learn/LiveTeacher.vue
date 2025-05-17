@@ -15,6 +15,10 @@
             <User class="icon" />
             <span>{{ liveInfo.viewers }} 人观看</span>
           </div>
+          
+          <span class="live-description-text" v-if="liveInfo.description">
+            - {{ liveInfo.description }}
+          </span>
         </div>
         
         <!-- WebRTC推流设置 -->
@@ -740,6 +744,19 @@ const editLiveInfo = () => {
 
 // 保存直播信息
 const saveLiveInfo = async () => {
+  // 检查字段是否为空
+  if (!liveInfo.value.title.trim()) {
+    ElMessage.warning('直播标题不能为空');
+    return;
+  }
+  
+  // 输出信息到控制台以便调试
+  console.log('正在发送直播信息:', {
+    title: liveInfo.value.title,
+    description: liveInfo.value.description,
+    instructor: userStore.userInfo.nickName || '老师'
+  });
+  
   // 构建直播信息消息
   const liveInfoMessage = {
     type: 'liveInfo',
@@ -788,6 +805,20 @@ const loadLiveInfo = async () => {
     description: '本次直播将深入讲解Python数据可视化的实战技巧，包括Matplotlib和Seaborn库的高级用法，以及如何创建交互式数据可视化。',
     viewers: 0
   };
+  
+  // 在加载完成后尝试发送一次初始直播信息
+  setTimeout(() => {
+    if (liveWebSocket && liveWebSocket.isConnected()) {
+      const initialLiveInfoMessage = {
+        type: 'liveInfo',
+        title: liveInfo.value.title,
+        description: liveInfo.value.description,
+        instructor: userStore.userInfo.nickName || '老师'
+      };
+      liveWebSocket.send(JSON.stringify(initialLiveInfoMessage));
+      console.log('已发送初始直播信息');
+    }
+  }, 1000); // 等待WebSocket连接建立
 };
 </script>
 
@@ -798,6 +829,7 @@ const loadLiveInfo = async () => {
   gap: 15px;
   height: calc(100vh - 300px);
   min-height: 500px;
+  min-width: 1400px;
 }
 
 .live-controls-panel {
@@ -842,6 +874,16 @@ const loadLiveInfo = async () => {
 .icon {
   width: 16px;
   height: 16px;
+}
+
+.live-description-text {
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
 }
 
 .action-buttons {
