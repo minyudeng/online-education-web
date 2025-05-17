@@ -128,19 +128,28 @@
     <div class="chat-container">
       <div class="chat-title">
         <span>聊天互动</span>
-        <el-switch
-          v-model="chatSettings.allowChat"
-          active-text="允许聊天"
-          inactive-text="禁用聊天"
-          size="small"
-        />
+        <div class="chat-controls">
+          <el-switch
+            v-model="chatSettings.allowChat"
+            active-text="允许聊天"
+            inactive-text="禁用聊天"
+            size="small"
+          />
+          <el-switch
+            v-model="chatSettings.sendAsDanmu"
+            active-text="发送为弹幕"
+            inactive-text="仅聊天"
+            size="small"
+          />
+        </div>
       </div>
       
       <div class="chat-messages" ref="chatMessagesRef">
-        <div v-for="msg in chatMessages" :key="msg.id" class="chat-message">
+        <div v-for="msg in chatMessages" :key="msg.id" class="chat-message" :class="{ 'is-danmu': msg.showAsDanmu }">
           <span class="user-name">{{ msg.user }}:</span>
           <span class="message-content">{{ msg.message }}</span>
           <span class="message-time">{{ msg.time }}</span>
+          <el-tag v-if="msg.showAsDanmu" size="small" type="danger" class="danmu-tag">弹幕</el-tag>
         </div>
       </div>
       
@@ -169,6 +178,8 @@
 import { ref, onMounted, nextTick, watch, computed, onBeforeUnmount } from 'vue';
 import { User } from 'lucide-vue-next';
 import { ElMessage } from 'element-plus';
+import LiveWebSocket from '@/services/websocket/LiveWebSocket';
+import type { ChatMessage } from '@/services/websocket/LiveWebSocket';
 
 // 定义Props
 const props = defineProps<{
@@ -214,17 +225,32 @@ const showLiveForm = ref(false);
 
 // 聊天设置
 const chatSettings = ref({
-  allowChat: true
+  allowChat: true,
+  sendAsDanmu: true // 默认发送为弹幕
 });
 
 // 聊天消息
 const chatMessage = ref('');
 const chatMessagesRef = ref<HTMLElement | null>(null);
-const chatMessages = ref([
-  { id: 1, user: "学生1", message: "老师好！", time: "19:01" },
-  { id: 2, user: "学生2", message: "请问今天会讲哪些内容？", time: "19:02" },
-  { id: 3, user: "学生3", message: "老师能分享课件吗？", time: "19:03" }
-]);
+
+// 定义弹幕类型
+interface DanmuItem {
+  id: number;
+  user: string;
+  message: string;
+  position: number;
+}
+
+// 弹幕相关
+interface DisplayMessage extends ChatMessage {
+  id: number;
+}
+
+// 清空固定聊天消息
+const chatMessages = ref<DisplayMessage[]>([]);
+
+// 清空固定弹幕
+const visibleDanmu = ref<DanmuItem[]>([]);
 
 // 检查流设置是否有效
 const isStreamSettingsValid = computed(() => {
@@ -234,16 +260,6 @@ const isStreamSettingsValid = computed(() => {
   
   return true;
 });
-
-// 弹幕相关
-interface Danmu {
-  id: number;
-  user: string;
-  message: string;
-  position: number;
-}
-
-const visibleDanmu = ref<Danmu[]>([]);
 
 // 获取可用设备
 const getAvailableDevices = async () => {
@@ -531,41 +547,117 @@ const waitForIceGathering = (pc: RTCPeerConnection) => {
   });
 };
 
-// 发送消息
+let liveWebSocket: LiveWebSocket | null = null
+
+onMounted(() => {
+  // 加载直播信息
+  loadLiveInfo();
+  // 获取可用设备
+  getAvailableDevices();
+  // 初始滚动到底部
+  scrollToBottom();
+  // WebSocket连接
+  liveWebSocket = new LiveWebSocket(props.courseId)
+  liveWebSocket.connect()
+
+  // 添加教师端欢迎消息
+  const now = new Date();
+  const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+  chatMessages.value.push({
+    id: Date.now(),
+    type: 'message',
+    user: '系统',
+    message: '您已进入教师直播控制台，可以开始直播并与学生互动',
+    time: timeStr
+  });
+  scrollToBottom();
+
+  liveWebSocket.onMessage((msg: ChatMessage | string) => {
+    // 处理消息
+    if (typeof msg === 'string') {
+      // 兼容纯文本
+      chatMessages.value.push({
+        id: Date.now(),
+        type: 'message',
+        user: '系统',
+        message: msg,
+        time: ''
+      });
+      scrollToBottom();
+    } else {
+      // 处理结构化消息
+      if (msg.type === 'message') {
+        // 添加到聊天区域
+        chatMessages.value.push({
+          id: Date.now(),
+          ...msg
+        });
+        
+        // 如果需要显示为弹幕，添加到弹幕区域
+        if (msg.showAsDanmu) {
+          visibleDanmu.value.push({
+            id: Date.now(),
+            user: msg.user,
+            message: msg.message,
+            position: Math.floor(Math.random() * 80) + 10
+          });
+          
+          // 设置弹幕消失时间
+          setTimeout(() => {
+            visibleDanmu.value = visibleDanmu.value.filter(d => d.message !== msg.message);
+          }, 8000);
+        }
+        
+        scrollToBottom();
+      }
+    }
+  })
+});
+
+onBeforeUnmount(() => {
+  // 停止直播
+  if (liveInfo.value.isLive) {
+    endLive();
+  }
+  
+  // 清除观看人数定时器
+  if (viewerInterval.value) {
+    clearInterval(viewerInterval.value);
+    viewerInterval.value = null;
+  }
+  if (liveWebSocket) {
+    liveWebSocket.close()
+    liveWebSocket = null
+  }
+});
+
+// 修改发送消息函数
 const sendMessage = () => {
   if (!chatMessage.value.trim()) return;
   
-  const now = new Date();
-  const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+  // 是否作为弹幕发送
+  const showAsDanmu = chatSettings.value.sendAsDanmu;
+  const user = '老师';
+  const content = chatMessage.value;
   
-  const newMessage = {
-    id: Date.now(),
-    user: "老师",
-    message: chatMessage.value,
-    time: timeStr
-  };
+  // 生成一个唯一ID用于识别消息
+  const messageId = Date.now().toString() + Math.random().toString(36).substring(2, 8);
   
-  chatMessages.value.push(newMessage);
+  // 使用WebSocket直接发送JSON对象
+  liveWebSocket?.send(JSON.stringify({
+    type: 'message',
+    user,
+    message: content,
+    time: `${new Date().getHours().toString().padStart(2, '0')}:${new Date().getMinutes().toString().padStart(2, '0')}`,
+    showAsDanmu,
+    _clientId: messageId // 添加客户端ID标记
+  }));
+  
+  // 消息将在WebSocket回调中处理
+  
+  // 清空输入框
   chatMessage.value = '';
-  
-  // 添加弹幕
-  const newDanmu = {
-    id: Date.now(),
-    user: "老师",
-    message: newMessage.message,
-    position: Math.floor(Math.random() * 80) + 10 // 10-90% 容器高度
-  };
-  
-  visibleDanmu.value.push(newDanmu);
-  
-  // 动画结束后移除弹幕
-  setTimeout(() => {
-    visibleDanmu.value = visibleDanmu.value.filter(d => d.id !== newDanmu.id);
-  }, 8000);
-  
-  // 滚动到底部
-  scrollToBottom();
-};
+}
 
 // 滚动到底部
 const scrollToBottom = async () => {
@@ -681,29 +773,6 @@ const loadLiveInfo = async () => {
     viewers: 0
   };
 };
-
-// 组件卸载前清理资源
-onBeforeUnmount(() => {
-  // 停止直播
-  if (liveInfo.value.isLive) {
-    endLive();
-  }
-  
-  // 清除观看人数定时器
-  if (viewerInterval.value) {
-    clearInterval(viewerInterval.value);
-    viewerInterval.value = null;
-  }
-});
-
-onMounted(() => {
-  // 加载直播信息
-  loadLiveInfo();
-  // 获取可用设备
-  getAvailableDevices();
-  // 初始滚动到底部
-  scrollToBottom();
-});
 </script>
 
 <style scoped>
@@ -943,5 +1012,18 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.chat-message.is-danmu {
+  background-color: rgba(255, 0, 0, 0.05);
+  border-left: 2px solid var(--el-color-danger);
+}
+
+.danmu-tag {
+  margin-left: 5px;
+  font-size: 10px;
+  padding: 0 4px;
+  height: 16px;
+  line-height: 16px;
 }
 </style> 

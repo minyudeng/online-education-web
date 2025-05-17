@@ -80,10 +80,11 @@
         
         <!-- 弹幕记录 -->
         <div class="chat-messages" ref="chatMessagesRef">
-          <div v-for="msg in chatMessages" :key="msg.id" class="chat-message">
+          <div v-for="msg in chatMessages" :key="msg.id" class="chat-message" :class="{ 'is-danmu': msg.showAsDanmu }">
             <span class="user-name">{{ msg.user }}:</span>
             <span class="message-content">{{ msg.message }}</span>
             <span class="message-time">{{ msg.time }}</span>
+            <el-tag v-if="msg.showAsDanmu" size="small" type="danger" class="danmu-tag">弹幕</el-tag>
           </div>
         </div>
         
@@ -117,6 +118,13 @@ import { useRoute } from 'vue-router'
 import useUserStore from '@/stores/user'
 import { ElMessage } from 'element-plus'
 import LiveTeacher from './LiveTeacher.vue'
+import LiveWebSocket from '@/services/websocket/LiveWebSocket'
+import type { ChatMessage } from '@/services/websocket/LiveWebSocket'
+
+// 修改聊天消息类型定义
+interface DisplayMessage extends ChatMessage {
+  id: number;
+}
 
 // 获取课程ID
 const route = useRoute()
@@ -141,6 +149,8 @@ const peerConnection = ref<RTCPeerConnection | null>(null)
 // TODO: 替换为 API 调用，判断当前用户是否是该课程的教师
 const isTeacher = ref(false)
 
+let liveWebSocket: LiveWebSocket | null = null
+
 onMounted(async () => {
   // TODO: 调用API检查用户是否是当前课程的教师
   // 模拟数据，用于演示
@@ -153,6 +163,63 @@ onMounted(async () => {
   if (liveStatus.value.isLive) {
     connectToLiveStream()
   }
+  
+  // WebSocket连接
+  liveWebSocket = new LiveWebSocket(courseId.value)
+  liveWebSocket.connect()
+
+  // 添加欢迎消息
+  const now = new Date();
+  const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+  chatMessages.value.push({
+    id: Date.now(),
+    type: 'message',
+    user: '系统',
+    message: '欢迎进入直播间，请文明发言',
+    time: timeStr
+  });
+  scrollToBottom();
+
+  liveWebSocket.onMessage((msg: ChatMessage | string) => {
+    // 处理消息
+    if (typeof msg === 'string') {
+      // 兼容纯文本
+      chatMessages.value.push({
+        id: Date.now(),
+        type: 'message',
+        user: '系统',
+        message: msg,
+        time: ''
+      });
+      scrollToBottom();
+    } else {
+      // 处理结构化消息
+      if (msg.type === 'message') {
+        // 添加到聊天区域
+        chatMessages.value.push({
+          id: Date.now(),
+          ...msg
+        });
+        
+        // 如果需要显示为弹幕，添加到弹幕区域
+        if (msg.showAsDanmu) {
+          visibleDanmu.value.push({
+            id: Date.now(),
+            user: msg.user,
+            message: msg.message,
+            position: Math.floor(Math.random() * 80) + 10
+          });
+          
+          // 设置弹幕消失时间
+          setTimeout(() => {
+            visibleDanmu.value = visibleDanmu.value.filter(d => d.message !== msg.message);
+          }, 8000);
+        }
+        
+        scrollToBottom();
+      }
+    }
+  })
 })
 
 // 自动连接到直播流
@@ -177,6 +244,11 @@ onBeforeUnmount(() => {
   if (peerConnection.value) {
     peerConnection.value.close()
     peerConnection.value = null
+  }
+  
+  if (liveWebSocket) {
+    liveWebSocket.close()
+    liveWebSocket = null
   }
 })
 
@@ -311,21 +383,21 @@ const liveDescription = ref(
   `以及如何创建交互式数据可视化。直播结束后，录制视频将上传至课程资料中供学习。`
 )
 
+// 定义弹幕类型
+interface DanmuItem {
+  id: number;
+  user: string;
+  message: string;
+  position: number;
+}
+
 // 弹幕相关
 const danmuMessage = ref('')
-const visibleDanmu = ref([
-  { id: 1, user: "学生1", message: "老师好！", position: 20 },
-  { id: 2, user: "学生2", message: "期待今天的直播内容", position: 50 },
-])
+// 使用正确的类型注解
+const visibleDanmu = ref<DanmuItem[]>([])
 
-// 聊天记录 - 模拟数据
-const chatMessages = ref([
-  { id: 1, user: "学生1", message: "老师好！", time: "19:01" },
-  { id: 2, user: "学生2", message: "期待今天的直播内容", time: "19:02" },
-  { id: 3, user: "学生3", message: "请问今天会讲Seaborn吗？", time: "19:03" },
-  { id: 4, user: "王老师", message: "大家好，今天我们会详细讲解Python数据可视化", time: "19:04" },
-  { id: 5, user: "王老师", message: "是的，会讲到Seaborn的高级用法", time: "19:04" },
-])
+// 聊天记录 - 清空固定数据
+const chatMessages = ref<DisplayMessage[]>([])
 
 // 滚动到底部
 const scrollToBottom = async () => {
@@ -337,7 +409,7 @@ const scrollToBottom = async () => {
 
 // 加载聊天历史
 const loadChatHistory = () => {
-  // TODO: 从API获取聊天历史
+  // 后续可以从API获取历史消息
   console.log('加载聊天历史')
   scrollToBottom()
 }
@@ -346,35 +418,28 @@ const loadChatHistory = () => {
 const sendDanmu = () => {
   if (!danmuMessage.value.trim()) return
   
-  const newDanmu = {
-    id: Date.now(),
-    user: "我",
-    message: danmuMessage.value,
-    position: Math.floor(Math.random() * 80) + 10 // 10-90% 容器高度
-  }
+  // 发送消息
+  const user = '我';
+  const content = danmuMessage.value;
+  const showAsDanmu = true;
   
-  visibleDanmu.value.push(newDanmu)
+  // 生成一个唯一ID用于识别消息是否为自己发送的
+  const messageId = Date.now().toString() + Math.random().toString(36).substring(2, 8);
   
-  // 添加到聊天记录
-  const now = new Date()
-  const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`
+  // 使用WebSocket发送
+  liveWebSocket?.send(JSON.stringify({
+    type: 'message',
+    user,
+    message: content,
+    time: `${new Date().getHours().toString().padStart(2, '0')}:${new Date().getMinutes().toString().padStart(2, '0')}`,
+    showAsDanmu,
+    _clientId: messageId // 添加客户端ID标记
+  }));
   
-  chatMessages.value.push({
-    id: Date.now(),
-    user: "我",
-    message: danmuMessage.value,
-    time: timeStr
-  })
+  // 消息将在WebSocket回调中处理，这里不需要在本地添加
   
-  // 滚动到底部
-  scrollToBottom()
-  
-  danmuMessage.value = ''
-  
-  // 动画结束后移除弹幕
-  setTimeout(() => {
-    visibleDanmu.value = visibleDanmu.value.filter(d => d.id !== newDanmu.id)
-  }, 8000)
+  // 清空输入框
+  danmuMessage.value = '';
 }
 </script>
 
@@ -525,6 +590,7 @@ h2 {
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
   overflow: hidden;
+  height: 500px; /* 新增：固定高度 */
 }
 
 .chat-title {
@@ -535,13 +601,12 @@ h2 {
 }
 
 .chat-messages {
-  flex: 1;
+  flex: 1 1 0%; /* 修改：自适应剩余空间 */
   overflow-y: auto;
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  height: 350px;
   background-color: var(--el-bg-color-page);
 }
 
@@ -575,7 +640,8 @@ h2 {
 
 .danmu-form {
   display: flex;
-  gap: 10px;
+  width: 100%;
+  gap: 8px;
 }
 
 .danmu-input {
@@ -594,5 +660,18 @@ h2 {
 .live-description p {
   line-height: 1.6;
   color: var(--el-text-color-regular);
+}
+
+.chat-message.is-danmu {
+  background-color: rgba(255, 0, 0, 0.05);
+  border-left: 2px solid var(--el-color-danger);
+}
+
+.danmu-tag {
+  margin-left: 5px;
+  font-size: 10px;
+  padding: 0 4px;
+  height: 16px;
+  line-height: 16px;
 }
 </style>
