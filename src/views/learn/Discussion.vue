@@ -86,13 +86,14 @@
     <!-- 回复对话框 -->
     <el-dialog
       v-model="replyDialogVisible"
-      :title="currentDiscussion?.title || '讨论详情'"
       width="60%"
       :before-close="handleDialogClose"
       :append-to-body="true"
       :lock-scroll="true"
       :modal-class="'discussion-dialog-modal'"
       class="discussion-dialog"
+      :show-close="true"
+      :title="' '"
     >
       <div class="reply-dialog-content" v-if="currentDiscussion">
         <!-- 原始讨论部分 -->
@@ -123,6 +124,10 @@
               </el-dropdown>
             </div>
           </div>
+          
+          <!-- 讨论标题 -->
+          <h2 class="discussion-detail-title">{{ currentDiscussion.title }}</h2>
+          
           <div class="post-content">
             <p>{{ currentDiscussion.content }}</p>
           </div>
@@ -140,87 +145,6 @@
           </div>
         </div>
         
-        <!-- 回复列表 -->
-        <div class="replies-section">
-          <h4>全部回复 ({{ discussionReplies.length }})</h4>
-          <div class="replies-list">
-            <div v-for="reply in discussionReplies" :key="reply.id" class="reply-item">
-              <div class="reply-header">
-                <div class="author-info">
-                  <el-avatar :size="32" :src="reply.userAvatar || reply.avatarUrl">{{ reply.nickName.charAt(0) }}</el-avatar>
-                  <div class="author-details">
-                    <div class="name-badge">
-                      <span class="author-name">{{ reply.nickName }}</span>
-                      <el-tag v-if="reply.isTeacher" size="small" type="warning">老师</el-tag>
-                    </div>
-                    <span class="post-time">{{ reply.createTime }}</span>
-                  </div>
-                </div>
-              </div>
-              <div class="reply-content">
-                <p>{{ reply.content }}</p>
-              </div>
-              <div class="reply-actions">
-                <el-button type="text" size="small" @click="handleNestedReply(reply)">回复</el-button>
-                <el-button type="text" size="small" v-if="reply.nestedReplies && reply.nestedReplies.length > 0" @click="toggleNestedReplies(reply)">
-                  {{ reply.showNestedReplies ? '收起回复' : `查看 ${reply.nestedReplies.length} 条回复` }}
-                </el-button>
-              </div>
-              
-              <!-- 嵌套回复 -->
-              <div v-if="reply.showNestedReplies && reply.nestedReplies && reply.nestedReplies.length > 0" class="nested-replies">
-                <div v-for="nestedReply in reply.nestedReplies" :key="nestedReply.id" class="nested-reply-item">
-                  <div class="reply-header">
-                    <div class="author-info">
-                      <el-avatar :size="28" :src="nestedReply.userAvatar || nestedReply.avatarUrl">{{ nestedReply.nickName.charAt(0) }}</el-avatar>
-                      <div class="author-details">
-                        <div class="name-badge">
-                          <span class="author-name">{{ nestedReply.nickName }}</span>
-                          <el-tag v-if="nestedReply.isTeacher" size="small" type="warning">老师</el-tag>
-                        </div>
-                        <span class="post-time">{{ nestedReply.createTime }}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="reply-content">
-                    <p><span v-if="nestedReply.replyToName" class="reply-to">@{{ nestedReply.replyToName }}</span> {{ nestedReply.content }}</p>
-                  </div>
-                  <div class="reply-actions">
-                    <el-button type="text" size="small" @click="handleNestedReply(nestedReply)">回复</el-button>
-                    <el-button type="text" size="small" v-if="nestedReply.nestedReplies && nestedReply.nestedReplies.length > 0" @click="toggleNestedReplies(nestedReply)">
-                      {{ nestedReply.showNestedReplies ? '收起回复' : `查看 ${nestedReply.nestedReplies.length} 条回复` }}
-                    </el-button>
-                  </div>
-                  
-                  <!-- 递归渲染更深层嵌套回复 -->
-                  <div v-if="nestedReply.showNestedReplies && nestedReply.nestedReplies && nestedReply.nestedReplies.length > 0" class="nested-replies deeper">
-                    <div v-for="deepReply in nestedReply.nestedReplies" :key="deepReply.id" class="nested-reply-item">
-                      <div class="reply-header">
-                        <div class="author-info">
-                          <el-avatar :size="24" :src="deepReply.userAvatar || deepReply.avatarUrl">{{ deepReply.nickName.charAt(0) }}</el-avatar>
-                          <div class="author-details">
-                            <div class="name-badge">
-                              <span class="author-name">{{ deepReply.nickName }}</span>
-                              <el-tag v-if="deepReply.isTeacher" size="small" type="warning">老师</el-tag>
-                            </div>
-                            <span class="post-time">{{ deepReply.createTime }}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div class="reply-content">
-                        <p><span v-if="deepReply.replyToName" class="reply-to">@{{ deepReply.replyToName }}</span> {{ deepReply.content }}</p>
-                      </div>
-                      <div class="reply-actions">
-                        <el-button type="text" size="small" @click="handleNestedReply(deepReply)">回复</el-button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        
         <!-- 回复编辑器 -->
         <div class="reply-editor">
           <h4>{{ replyingTo ? `回复 @${replyingTo}` : '添加回复' }}</h4>
@@ -233,6 +157,89 @@
           <div class="editor-actions">
             <el-button v-if="replyingTo" @click="cancelNestedReply">取消回复</el-button>
             <el-button type="primary" @click="submitReply">发送回复</el-button>
+          </div>
+        </div>
+        
+        <div class="discussion-main-content">
+          <!-- 回复列表 -->
+          <div class="replies-section">
+            <h4>全部回复 ({{ discussionReplies.length }})</h4>
+            <div class="replies-list">
+              <div v-for="reply in discussionReplies" :key="reply.id" class="reply-item">
+                <div class="reply-header">
+                  <div class="author-info">
+                    <el-avatar :size="32" :src="reply.userAvatar || reply.avatarUrl">{{ reply.nickName.charAt(0) }}</el-avatar>
+                    <div class="author-details">
+                      <div class="name-badge">
+                        <span class="author-name">{{ reply.nickName }}</span>
+                        <el-tag v-if="reply.isTeacher" size="small" type="warning">老师</el-tag>
+                      </div>
+                      <span class="post-time">{{ reply.createTime }}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="reply-content">
+                  <p>{{ reply.content }}</p>
+                </div>
+                <div class="reply-actions">
+                  <el-button type="text" size="small" @click="handleNestedReply(reply)">回复</el-button>
+                  <el-button type="text" size="small" v-if="reply.nestedReplies && reply.nestedReplies.length > 0" @click="toggleNestedReplies(reply)">
+                    {{ reply.showNestedReplies ? '收起回复' : `查看 ${reply.nestedReplies.length} 条回复` }}
+                  </el-button>
+                </div>
+                
+                <!-- 嵌套回复 -->
+                <div v-if="reply.showNestedReplies && reply.nestedReplies && reply.nestedReplies.length > 0" class="nested-replies">
+                  <div v-for="nestedReply in reply.nestedReplies" :key="nestedReply.id" class="nested-reply-item">
+                    <div class="reply-header">
+                      <div class="author-info">
+                        <el-avatar :size="28" :src="nestedReply.userAvatar || nestedReply.avatarUrl">{{ nestedReply.nickName.charAt(0) }}</el-avatar>
+                        <div class="author-details">
+                          <div class="name-badge">
+                            <span class="author-name">{{ nestedReply.nickName }}</span>
+                            <el-tag v-if="nestedReply.isTeacher" size="small" type="warning">老师</el-tag>
+                          </div>
+                          <span class="post-time">{{ nestedReply.createTime }}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="reply-content">
+                      <p><span v-if="nestedReply.replyToName" class="reply-to">@{{ nestedReply.replyToName }}</span> {{ nestedReply.content }}</p>
+                    </div>
+                    <div class="reply-actions">
+                      <el-button type="text" size="small" @click="handleNestedReply(nestedReply)">回复</el-button>
+                      <el-button type="text" size="small" v-if="nestedReply.nestedReplies && nestedReply.nestedReplies.length > 0" @click="toggleNestedReplies(nestedReply)">
+                        {{ nestedReply.showNestedReplies ? '收起回复' : `查看 ${nestedReply.nestedReplies.length} 条回复` }}
+                      </el-button>
+                    </div>
+                    
+                    <!-- 递归渲染更深层嵌套回复 -->
+                    <div v-if="nestedReply.showNestedReplies && nestedReply.nestedReplies && nestedReply.nestedReplies.length > 0" class="nested-replies deeper">
+                      <div v-for="deepReply in nestedReply.nestedReplies" :key="deepReply.id" class="nested-reply-item">
+                        <div class="reply-header">
+                          <div class="author-info">
+                            <el-avatar :size="24" :src="deepReply.userAvatar || deepReply.avatarUrl">{{ deepReply.nickName.charAt(0) }}</el-avatar>
+                            <div class="author-details">
+                              <div class="name-badge">
+                                <span class="author-name">{{ deepReply.nickName }}</span>
+                                <el-tag v-if="deepReply.isTeacher" size="small" type="warning">老师</el-tag>
+                              </div>
+                              <span class="post-time">{{ deepReply.createTime }}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="reply-content">
+                          <p><span v-if="deepReply.replyToName" class="reply-to">@{{ deepReply.replyToName }}</span> {{ deepReply.content }}</p>
+                        </div>
+                        <div class="reply-actions">
+                          <el-button type="text" size="small" @click="handleNestedReply(deepReply)">回复</el-button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -692,9 +699,10 @@ const markAsResolved = async (discussion: DiscussionItem) => {
 .el-overlay {
   overflow: hidden !important;
   position: fixed;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 2000 !important;
 }
 
@@ -705,15 +713,64 @@ body.el-popup-parent--hidden {
   padding-right: 0 !important;
 }
 
-.el-overlay-dialog {
-  overflow: hidden !important;
-  height: auto !important;
-  max-height: 100vh !important;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.discussion-dialog :deep(.el-dialog) {
   margin: 0 !important;
-  padding: 0 !important;
+  position: absolute !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  max-width: 800px !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.discussion-dialog :deep(.el-dialog__header) {
+  padding: 12px 20px;
+  margin: 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  flex-shrink: 0;
+}
+
+.discussion-dialog :deep(.el-dialog__body) {
+  padding: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.discussion-dialog :deep(.el-dialog__title) {
+  display: none;
+}
+
+.create-discussion-dialog :deep(.el-dialog) {
+  margin: 0 !important;
+  position: absolute !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  max-width: 800px !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.create-discussion-dialog :deep(.el-dialog__body) {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.create-discussion-dialog :deep(.el-dialog__title) {
+  font-size: 18px;
+  font-weight: 600;
 }
 </style>
 
@@ -893,46 +950,93 @@ h2 {
 /* 回复对话框样式 */
 .discussion-dialog {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-}
-
-:deep(.el-dialog) {
-  margin: 0 auto !important;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
-  position: relative !important;
-  transform: none !important;
-  top: 0 !important;
-}
-
-.discussion-dialog-modal {
-  overflow: hidden;
-}
-
-:deep(.el-dialog__body) {
-  overflow-y: auto;
-  flex: 1;
-  padding: 20px;
-  max-height: calc(90vh - 120px); /* 减去头部和尾部的高度 */
+  width: 100%;
+  height: 100%;
 }
 
 .reply-dialog-content {
+  height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 24px;
 }
 
 .original-post {
   padding: 20px;
-  border-radius: 8px;
-  background-color: var(--el-fill-color-light);
-  margin-bottom: 16px;
-  position: relative; /* 方便定位内部元素 */
+  background-color: #fff;
+  border-bottom: 1px solid var(--el-border-color);
+  flex-shrink: 0;
+  z-index: 10;
 }
 
+.discussion-main-content {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.replies-section {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 20px;
+}
+
+.replies-list {
+  padding: 10px 0;
+}
+
+.reply-item {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.reply-editor {
+  padding: 20px;
+  background-color: #f7f9fc;
+  border-top: 1px solid var(--el-border-color);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.nested-replies {
+  margin-left: 25px;
+  padding-left: 15px;
+  border-left: 2px solid var(--el-border-color-lighter);
+  margin-top: 10px;
+}
+
+.nested-replies.deeper {
+  margin-left: 20px;
+  padding-left: 10px;
+}
+
+.nested-reply-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.reply-to {
+  color: var(--el-color-primary);
+  font-weight: 500;
+  margin-right: 4px;
+}
+
+/* 创建讨论对话框样式 */
+.create-discussion-content {
+  padding: 0;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  /* 移动设备上的对话框样式 */
+  :deep(.el-dialog) {
+    width: 100% !important;
+    max-width: none !important;
+  }
+}
+
+/* 回复对话框样式 */
 .post-header {
   display: flex;
   justify-content: space-between;
@@ -949,8 +1053,6 @@ h2 {
   line-height: 1.6;
   font-size: 15px;
   color: var(--el-text-color-primary);
-  max-height: 300px; /* 设置最大高度，超出部分自动滚动 */
-  overflow-y: auto;
   padding-right: 5px;
 }
 
@@ -959,145 +1061,36 @@ h2 {
   color: var(--el-text-color-secondary);
 }
 
-.replies-section {
-  margin-bottom: 20px;
+.post-actions {
+  display: flex;
+  margin-top: 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  padding-top: 16px;
 }
 
 .replies-section h4 {
   font-size: 16px;
-  margin-bottom: 15px;
-}
-
-.replies-list {
-  max-height: 400px; /* 增加回复列表的最大高度 */
-  overflow-y: auto;
-  padding-right: 10px;
-}
-
-.reply-item {
-  padding: 15px 0;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-
-.reply-item:last-child {
-  border-bottom: none;
-}
-
-.reply-header {
-  margin-bottom: 10px;
-}
-
-.name-badge {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.reply-content {
-  margin-bottom: 10px;
-  line-height: 1.5;
-}
-
-.reply-actions {
-  display: flex;
-  gap: 15px;
-}
-
-.nested-replies {
-  margin-top: 10px;
-  margin-left: 30px;
-  padding-left: 15px;
-  border-left: 2px solid var(--el-border-color);
-}
-
-.nested-replies.deeper {
-  margin-left: 20px;
-  border-left: 2px solid var(--el-color-primary-light-7);
-}
-
-.nested-reply-item {
-  padding: 10px 0;
-}
-
-.reply-to {
-  font-weight: 500;
-  color: var(--el-color-primary);
-  margin-right: 5px;
-}
-
-/* 回复编辑器区域 */
-.reply-editor {
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid var(--el-border-color);
-  min-height: 180px; /* 设置最小高度确保有足够的空间 */
+  margin: 15px 0;
+  font-weight: 600;
 }
 
 .reply-editor h4 {
   font-size: 16px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .editor-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 15px;
-}
-
-@media (max-width: 768px) {
-  /* 调整移动设备上的样式 */
-  .discussion-container {
-    min-width: auto;
-    width: 100%;
-    padding: 15px;
-  }
-  
-  .discussion-header, .filter-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
-  .search-container {
-    max-width: none;
-  }
-  
-  .discussion-header > div:last-child {
-    margin-top: 15px;
-  }
-  
-  /* 移动设备上的对话框样式 */
-  :deep(.el-dialog) {
-    width: 95% !important;
-    margin: 0 auto;
-    max-height: 80vh !important;
-  }
-  
-  :deep(.el-dialog__body) {
-    max-height: 60vh !important;
-    padding: 15px;
-  }
-  
-  .replies-list {
-    max-height: 300px;
-  }
+  margin-top: 8px;
 }
 
 /* 发起讨论对话框 */
 .create-discussion-dialog {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-}
-
-.create-discussion-content {
-  padding: 10px;
   width: 100%;
-}
-
-:deep(.el-dialog__body) {
-  padding: 20px;
+  height: 100%;
 }
 
 .dialog-footer {
@@ -1107,13 +1100,6 @@ h2 {
 }
 
 /* 点赞按钮样式 */
-.post-actions {
-  display: flex;
-  margin-top: 16px;
-  border-top: 1px solid var(--el-border-color-lighter);
-  padding-top: 16px;
-}
-
 .like-button {
   display: flex;
   align-items: center;
@@ -1167,5 +1153,51 @@ h2 {
 /* 讨论详情中的 dropdown 图标 */
 .post-header .more-actions {
   padding: 4px;
+}
+
+.discussion-detail-title {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 16px 0;
+  color: var(--el-text-color-primary);
+}
+
+@media (max-width: 768px) {
+  /* 调整移动设备上的样式 */
+  .discussion-container {
+    min-width: auto;
+    width: 100%;
+    padding: 15px;
+  }
+  
+  .discussion-header, .filter-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .search-container {
+    max-width: none;
+  }
+  
+  .discussion-header > div:last-child {
+    margin-top: 15px;
+  }
+  
+  .original-post {
+    padding: 15px;
+  }
+  
+  .replies-section {
+    padding: 0 15px;
+  }
+  
+  .reply-editor {
+    padding: 15px;
+  }
+  
+  .discussion-detail-title {
+    font-size: 18px;
+    margin: 12px 0;
+  }
 }
 </style> 
