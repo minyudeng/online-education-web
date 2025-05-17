@@ -7,11 +7,21 @@ export interface ChatMessage {
     showAsDanmu?: boolean; // 是否作为弹幕显示
 }
 
+// 观看人数消息
+export interface ViewersMessage {
+    type: 'viewers';
+    count: number;
+}
+
+// 合并消息类型
+export type WebSocketMessage = ChatMessage | ViewersMessage | string;
+
 class LiveWebSocket {
     private ws: WebSocket | null = null;
     private url: string;
     private sid: string;
-    private onMessageCallback: ((msg: ChatMessage | string) => void) | null = null;
+    private onMessageCallback: ((msg: WebSocketMessage) => void) | null = null;
+    private onViewersCallback: ((count: number) => void) | null = null;
     private reconnectTimer: number | null = null;
 
     constructor(sid: string) {
@@ -36,6 +46,12 @@ class LiveWebSocket {
                     try {
                         // 尝试解析为JSON
                         const data = JSON.parse(event.data);
+
+                        // 处理观看人数消息
+                        if (data.type === 'viewers' && this.onViewersCallback) {
+                            this.onViewersCallback(data.count);
+                        }
+
                         this.onMessageCallback(data);
                     } catch (e) {
                         // 如果不是JSON，直接传递原始字符串
@@ -103,8 +119,12 @@ class LiveWebSocket {
         return this.send(msg);
     }
 
-    onMessage(cb: (msg: ChatMessage | string) => void) {
+    onMessage(cb: (msg: WebSocketMessage) => void) {
         this.onMessageCallback = cb;
+    }
+
+    onViewers(cb: (count: number) => void) {
+        this.onViewersCallback = cb;
     }
 
     close() {

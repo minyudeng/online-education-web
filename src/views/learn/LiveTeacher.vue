@@ -179,7 +179,11 @@ import { ref, onMounted, nextTick, watch, computed, onBeforeUnmount } from 'vue'
 import { User } from 'lucide-vue-next';
 import { ElMessage } from 'element-plus';
 import LiveWebSocket from '@/services/websocket/LiveWebSocket';
-import type { ChatMessage } from '@/services/websocket/LiveWebSocket';
+import type { ChatMessage, WebSocketMessage } from '@/services/websocket/LiveWebSocket';
+import useUserStore from '@/stores/user';
+
+// 获取用户信息
+const userStore = useUserStore();
 
 // 定义Props
 const props = defineProps<{
@@ -572,7 +576,12 @@ onMounted(() => {
   });
   scrollToBottom();
 
-  liveWebSocket.onMessage((msg: ChatMessage | string) => {
+  // 注册观看人数更新回调
+  liveWebSocket.onViewers((count) => {
+    liveInfo.value.viewers = count;
+  });
+
+  liveWebSocket.onMessage((msg: WebSocketMessage) => {
     // 处理消息
     if (typeof msg === 'string') {
       // 兼容纯文本
@@ -584,33 +593,33 @@ onMounted(() => {
         time: ''
       });
       scrollToBottom();
-    } else {
-      // 处理结构化消息
-      if (msg.type === 'message') {
-        // 添加到聊天区域
-        chatMessages.value.push({
-          id: Date.now(),
-          ...msg
+    } else if (msg.type === 'message') {
+      // 处理聊天消息
+      // 添加到聊天区域
+      chatMessages.value.push({
+        id: Date.now(),
+        ...msg as ChatMessage
+      });
+      
+      // 如果需要显示为弹幕，添加到弹幕区域
+      if ((msg as ChatMessage).showAsDanmu) {
+        const danmuId = Date.now();
+        visibleDanmu.value.push({
+          id: danmuId,
+          user: (msg as ChatMessage).user,
+          message: (msg as ChatMessage).message,
+          position: Math.floor(Math.random() * 80) + 10
         });
         
-        // 如果需要显示为弹幕，添加到弹幕区域
-        if (msg.showAsDanmu) {
-          visibleDanmu.value.push({
-            id: Date.now(),
-            user: msg.user,
-            message: msg.message,
-            position: Math.floor(Math.random() * 80) + 10
-          });
-          
-          // 设置弹幕消失时间
-          setTimeout(() => {
-            visibleDanmu.value = visibleDanmu.value.filter(d => d.message !== msg.message);
-          }, 8000);
-        }
-        
-        scrollToBottom();
+        // 设置弹幕消失时间
+        setTimeout(() => {
+          visibleDanmu.value = visibleDanmu.value.filter(d => d.id !== danmuId);
+        }, 8000);
       }
+      
+      scrollToBottom();
     }
+    // 观看人数消息已在onViewers回调中处理
   })
 });
 
@@ -620,11 +629,6 @@ onBeforeUnmount(() => {
     endLive();
   }
   
-  // 清除观看人数定时器
-  if (viewerInterval.value) {
-    clearInterval(viewerInterval.value);
-    viewerInterval.value = null;
-  }
   if (liveWebSocket) {
     liveWebSocket.close()
     liveWebSocket = null
@@ -637,7 +641,8 @@ const sendMessage = () => {
   
   // 是否作为弹幕发送
   const showAsDanmu = chatSettings.value.sendAsDanmu;
-  const user = '老师';
+  const teacherName = userStore.userInfo.nickName || ''; // 获取教师昵称
+  const user = teacherName ? `${teacherName}老师` : '老师'; // 添加"老师"标识
   const content = chatMessage.value;
   
   // 生成一个唯一ID用于识别消息
@@ -686,9 +691,6 @@ const startLive = async () => {
   liveInfo.value.isLive = true;
   liveInfo.value.startTime = new Date().toLocaleString();
   ElMessage.success('直播已开始');
-  
-  // 模拟直播开始后的观看人数增长
-  startViewerSimulation();
 };
 
 // 结束直播
@@ -709,12 +711,6 @@ const endLive = async () => {
   liveInfo.value.isLive = false;
   liveInfo.value.endTime = new Date().toLocaleString();
   ElMessage.success('直播已结束');
-  
-  // 停止观看人数增长模拟
-  if (viewerInterval.value) {
-    clearInterval(viewerInterval.value);
-    viewerInterval.value = null;
-  }
 };
 
 // 编辑直播信息
@@ -746,19 +742,6 @@ const toggleFullscreen = () => {
 watch(chatMessages, () => {
   scrollToBottom();
 });
-
-// 模拟观看人数增长
-const viewerInterval = ref<number | null>(null);
-const startViewerSimulation = () => {
-  if (viewerInterval.value) clearInterval(viewerInterval.value);
-  
-  // 每10秒随机增加1-5个观众
-  viewerInterval.value = window.setInterval(() => {
-    if (liveInfo.value.isLive) {
-      liveInfo.value.viewers += Math.floor(Math.random() * 5) + 1;
-    }
-  }, 10000);
-};
 
 // 加载直播信息
 const loadLiveInfo = async () => {

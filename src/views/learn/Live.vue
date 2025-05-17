@@ -55,16 +55,6 @@
           
           <!-- 直播控制栏 -->
           <div class="live-controls" v-if="isStreamConnected">
-            <div class="streamer-info">
-              <el-avatar :size="32" :src="liveStatus.instructorAvatar">
-                {{ liveStatus.instructor.charAt(0) }}
-              </el-avatar>
-              <div class="streamer-details">
-                <div class="streamer-name">{{ liveStatus.instructor }}</div>
-                <div class="stream-title">{{ liveStatus.title }}</div>
-              </div>
-            </div>
-            
             <div class="live-viewer-count">
               <el-badge :value="liveStatus.viewers" :max="999" type="danger">
                 <User class="icon" />
@@ -119,7 +109,7 @@ import useUserStore from '@/stores/user'
 import { ElMessage } from 'element-plus'
 import LiveTeacher from './LiveTeacher.vue'
 import LiveWebSocket from '@/services/websocket/LiveWebSocket'
-import type { ChatMessage } from '@/services/websocket/LiveWebSocket'
+import type { ChatMessage, WebSocketMessage } from '@/services/websocket/LiveWebSocket'
 
 // 修改聊天消息类型定义
 interface DisplayMessage extends ChatMessage {
@@ -180,7 +170,12 @@ onMounted(async () => {
   });
   scrollToBottom();
 
-  liveWebSocket.onMessage((msg: ChatMessage | string) => {
+  // 注册观看人数更新回调
+  liveWebSocket.onViewers((count) => {
+    liveStatus.value.viewers = count;
+  });
+
+  liveWebSocket.onMessage((msg: WebSocketMessage) => {
     // 处理消息
     if (typeof msg === 'string') {
       // 兼容纯文本
@@ -192,33 +187,33 @@ onMounted(async () => {
         time: ''
       });
       scrollToBottom();
-    } else {
-      // 处理结构化消息
-      if (msg.type === 'message') {
-        // 添加到聊天区域
-        chatMessages.value.push({
-          id: Date.now(),
-          ...msg
+    } else if (msg.type === 'message') {
+      // 处理聊天消息
+      // 添加到聊天区域
+      chatMessages.value.push({
+        id: Date.now(),
+        ...msg as ChatMessage
+      });
+      
+      // 如果需要显示为弹幕，添加到弹幕区域
+      if ((msg as ChatMessage).showAsDanmu) {
+        const danmuId = Date.now();
+        visibleDanmu.value.push({
+          id: danmuId,
+          user: (msg as ChatMessage).user,
+          message: (msg as ChatMessage).message,
+          position: Math.floor(Math.random() * 80) + 10
         });
         
-        // 如果需要显示为弹幕，添加到弹幕区域
-        if (msg.showAsDanmu) {
-          visibleDanmu.value.push({
-            id: Date.now(),
-            user: msg.user,
-            message: msg.message,
-            position: Math.floor(Math.random() * 80) + 10
-          });
-          
-          // 设置弹幕消失时间
-          setTimeout(() => {
-            visibleDanmu.value = visibleDanmu.value.filter(d => d.message !== msg.message);
-          }, 8000);
-        }
-        
-        scrollToBottom();
+        // 设置弹幕消失时间
+        setTimeout(() => {
+          visibleDanmu.value = visibleDanmu.value.filter(d => d.id !== danmuId);
+        }, 8000);
       }
+      
+      scrollToBottom();
     }
+    // 观看人数消息已在onViewers回调中处理
   })
 })
 
@@ -419,7 +414,7 @@ const sendDanmu = () => {
   if (!danmuMessage.value.trim()) return
   
   // 发送消息
-  const user = '我';
+  const user = userStore.userInfo.nickName || '学生'; // 使用用户昵称，如果没有则默认为"学生"
   const content = danmuMessage.value;
   const showAsDanmu = true;
   
@@ -547,27 +542,6 @@ h2 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-
-.streamer-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: white;
-}
-
-.streamer-details {
-  display: flex;
-  flex-direction: column;
-}
-
-.streamer-name {
-  font-weight: 500;
-}
-
-.stream-title {
-  font-size: 12px;
-  opacity: 0.8;
 }
 
 .live-viewer-count {
