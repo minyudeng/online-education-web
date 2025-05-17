@@ -149,3 +149,18 @@ export interface TeacherVO {
   courseCount?: number;
   studentCount?: number;
 }
+
+/**
+ * 课程评价视图对象
+ */
+export interface CourseReviewVO {
+  id: number;
+  courseId: number;
+  userId: number;
+  userName: string;
+  userAvatar: string;
+  content: string;
+  rating: number;
+  status: string | number;
+  createTime?: string;
+}

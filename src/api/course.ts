@@ -1,5 +1,5 @@
 import request from '@/utils/request'
-import type {createCourse, CourseDetails, CoursePageVO, CourseChapter, CourseSection, CourseSectionDetails, SectionAttachment, CourseCardVO, CourseShowVO} from "@/types/course.ts"
+import type {createCourse, CourseDetails, CoursePageVO, CourseChapter, CourseSection, CourseSectionDetails, SectionAttachment, CourseCardVO, CourseShowVO, CourseReviewVO} from "@/types/course.ts"
 import type {PageResult} from "@/types/discussion.ts";
 
 // 创建课程
@@ -157,4 +157,34 @@ export const getRecommendCourseCardList = () => {
  */
 export function getCourseStudents(courseId: number) {
   return request.get(`/course/students/${courseId}`)
+}
+
+/**
+ * 获取课程评价列表
+ * @param courseId 课程ID
+ * @param params 分页参数
+ */
+export function getCourseReviews(
+  courseId: number, 
+  params?: { current?: number; size?: number }
+) {
+  return request.get<{
+    records: CourseReviewVO[],
+    total: number,
+    size: number,
+    current: number,
+    pages: number
+  }>(`/course/review/list/${courseId}`, params)
+}
+
+/**
+ * 提交课程评价
+ * @param data 评价数据
+ */
+export function submitCourseReview(data: {
+  courseId: number,
+  rating: number,
+  content: string
+}) {
+  return request.post('/course/review', data)
 }

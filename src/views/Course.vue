@@ -63,6 +63,77 @@
               <el-empty description="暂无教师信息" />
             </div>
           </el-tab-pane>
+          <el-tab-pane label="学员评价" name="reviews">
+            <div class="reviews-container">
+              <div class="reviews-header">
+                <h3 class="reviews-title">学员评价 ({{ reviews.length || 0 }})</h3>
+                <div class="reviews-actions">
+                  <div class="reviews-summary" v-if="reviews.length > 0">
+                    <div class="average-rating">
+                      <span class="average-rating-value">{{ averageRating.toFixed(1) }}</span>
+                      <el-rate
+                        v-model="averageRating"
+                        disabled
+                        show-score
+                        text-color="#ff9900"
+                        score-template=""
+                      />
+                    </div>
+                  </div>
+                  <el-button 
+                    type="primary" 
+                    v-if="course.isEnrollment"
+                    @click="openReviewDialog"
+                    :disabled="hasReviewed"
+                  >
+                    {{ hasReviewed ? '已评价' : '评价课程' }}
+                  </el-button>
+                </div>
+              </div>
+              
+              <div class="reviews-list" v-if="reviews.length > 0">
+                <div class="review-item" v-for="review in reviews" :key="review.id">
+                  <div class="review-user">
+                    <img :src="review.userAvatar || '/src/assets/default-avatar.png'" :alt="review.userName" class="review-avatar">
+                    <div class="review-user-info">
+                      <div class="review-user-name">{{ review.userName }}</div>
+                      <div class="review-date" v-if="review.createTime">{{ formatDate(review.createTime) }}</div>
+                    </div>
+                  </div>
+                  <div class="review-content">
+                    <div class="review-rating">
+                      <el-rate
+                        v-model="review.rating"
+                        disabled
+                        show-score
+                        text-color="#ff9900"
+                        score-template=""
+                      />
+                    </div>
+                    <p class="review-text">{{ review.content }}</p>
+                  </div>
+                </div>
+                
+                <!-- 分页控件 -->
+                <div class="reviews-pagination" v-if="reviewTotal > 0">
+                  <el-pagination
+                    v-model:current-page="reviewPagination.current"
+                    v-model:page-size="reviewPagination.size"
+                    :page-sizes="[5, 10, 20, 50]"
+                    layout="total, sizes, prev, pager, next, jumper"
+                    :total="reviewTotal"
+                    @size-change="handleReviewSizeChange"
+                    @current-change="handleReviewPageChange"
+                    background
+                  />
+                </div>
+              </div>
+              
+              <div class="no-content" v-else>
+                <el-empty description="暂无学员评价" />
+              </div>
+            </div>
+          </el-tab-pane>
         </el-tabs>
       </div>
     </div>
@@ -89,15 +160,62 @@
       </template>
     </el-skeleton>
   </div>
+
+  <!-- 评价对话框 -->
+  <el-dialog
+    v-model="reviewDialogVisible"
+    title="评价课程"
+    width="500px"
+  >
+    <div class="review-form">
+      <div class="review-form-item">
+        <div class="review-form-label">课程评分</div>
+        <div class="review-form-rating">
+          <el-rate
+            v-model="newReview.rating"
+            show-score
+            :allow-half="false"
+            :colors="['#99A9BF', '#F7BA2A', '#FF9900']"
+            score-template="{value}"
+          />
+        </div>
+      </div>
+      <div class="review-form-item">
+        <div class="review-form-label">评价内容</div>
+        <el-input
+          v-model="newReview.content"
+          type="textarea"
+          :rows="4"
+          placeholder="请分享您对本课程的看法和建议..."
+          maxlength="500"
+          show-word-limit
+        />
+      </div>
+    </div>
+    <template #footer>
+      <span class="dialog-footer">
+        <el-button @click="reviewDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitReview" :disabled="!canSubmitReview">
+          提交评价
+        </el-button>
+      </span>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { ShoppingCart, VideoPlay } from '@element-plus/icons-vue';
-import type {CourseShowVO, TeacherVO} from '@/types/course';
-import { getCourseShow, getTeacherInfo, enrollCourse as enrollCourseApi } from '@/api/course';
+import {computed, onMounted, ref} from 'vue';
+import {useRoute, useRouter} from 'vue-router';
+import {ElMessage} from 'element-plus';
+import {ShoppingCart, VideoPlay} from '@element-plus/icons-vue';
+import type {CourseReviewVO, CourseShowVO, TeacherVO} from '@/types/course';
+import {
+  enrollCourse as enrollCourseApi,
+  getCourseReviews,
+  getCourseShow,
+  getTeacherInfo,
+  submitCourseReview
+} from '@/api/course';
 import useUserStore from '@/stores/user';
 
 // 用户状态
@@ -124,11 +242,44 @@ const teacherAvatar = computed(() => {
   return teacher.value?.avatar || '/src/assets/default-avatar.png';
 });
 
+// 评价数据
+const reviews = ref<CourseReviewVO[]>([]);
+const reviewTotal = ref(0);
+const reviewPagination = ref({
+  current: 1,
+  size: 10
+});
+
+const averageRating = computed(() => {
+  if (reviews.value.length === 0) return 0;
+  const sum = reviews.value.reduce((acc, review) => acc + review.rating, 0);
+  return sum / reviews.value.length;
+});
+
+// 评价对话框
+const reviewDialogVisible = ref(false);
+const newReview = ref({
+  rating: 5,
+  content: ''
+});
+
+// 判断用户是否已评价
+const hasReviewed = computed(() => {
+  if (!userStore.isLoggedIn || !userStore.userInfo) return false;
+  return reviews.value.some(review => review.userId === userStore.userInfo?.id);
+});
+
+// 是否可以提交评价
+const canSubmitReview = computed(() => {
+  return newReview.value.rating > 0 && newReview.value.content.trim().length > 0;
+});
+
 // 页面加载时获取数据
 onMounted(async () => {
   if (courseId.value) {
     try {
       await fetchCourseDetail(courseId.value);
+      await fetchCourseReviewsWithPagination();
     } catch (error) {
       console.error('加载课程详情失败:', error);
       ElMessage.error('加载课程详情失败');
@@ -171,6 +322,21 @@ async function fetchTeacherInfo(teacherId: number) {
   }
 }
 
+// 带分页参数获取评价列表
+async function fetchCourseReviewsWithPagination() {
+  if (!courseId.value) return;
+  
+  try {
+    const { current, size } = reviewPagination.value;
+    const response = await getCourseReviews(courseId.value, { current, size });
+    reviews.value = response.records || [];
+    reviewTotal.value = response.total || 0;
+  } catch (error) {
+    console.error('获取课程评价失败:', error);
+    ElMessage.error('获取评价列表失败');
+  }
+}
+
 // 处理课程操作 - 报名或进入学习
 async function handleCourseAction() {
   if (!userStore.isLoggedIn) {
@@ -198,6 +364,57 @@ async function handleCourseAction() {
         ElMessage.error('报名失败，请稍后再试');
       }
     }
+  }
+}
+
+// 打开评价对话框
+function openReviewDialog() {
+  if (!userStore.isLoggedIn) {
+    ElMessage.warning('请先登录');
+    return;
+  }
+  
+  if (!course.value.isEnrollment) {
+    ElMessage.warning('您尚未报名该课程，无法评价');
+    return;
+  }
+  
+  if (hasReviewed.value) {
+    ElMessage.warning('您已评价过该课程');
+    return;
+  }
+  
+  reviewDialogVisible.value = true;
+}
+
+// 提交评价
+async function submitReview() {
+  if (!canSubmitReview.value) {
+    ElMessage.warning('请填写评价内容并选择评分');
+    return;
+  }
+  
+  try {
+    await submitCourseReview({
+      courseId: courseId.value,
+      rating: newReview.value.rating,
+      content: newReview.value.content
+    });
+    
+    ElMessage.success('评价提交成功');
+    reviewDialogVisible.value = false;
+    
+    // 重置表单
+    newReview.value = {
+      rating: 5,
+      content: ''
+    };
+    
+    // 重新获取评价列表
+    await fetchCourseReviewsWithPagination();
+  } catch (error) {
+    console.error('提交评价失败:', error);
+    ElMessage.error('提交评价失败，请稍后再试');
   }
 }
 
@@ -232,6 +449,26 @@ function formatDuration(minutes: number): string {
     const mins = minutes % 60;
     return `${hours}小时${mins > 0 ? ` ${mins}分钟` : ''}`;
   }
+}
+
+// 格式化日期
+function formatDate(dateString: string): string {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+// 处理评价列表页面大小变化
+function handleReviewSizeChange(size: number) {
+  reviewPagination.value.size = size;
+  reviewPagination.value.current = 1; // 重置为第一页
+  fetchCourseReviewsWithPagination();
+}
+
+// 处理评价列表页码变化
+function handleReviewPageChange(page: number) {
+  reviewPagination.value.current = page;
+  fetchCourseReviewsWithPagination();
 }
 </script>
 
@@ -480,5 +717,155 @@ function formatDuration(minutes: number): string {
   .course-header-title {
     font-size: 1.5rem;
   }
+}
+
+/* 评价模块样式 */
+.reviews-container {
+  padding: 30px;
+}
+
+.reviews-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #eee;
+}
+
+.reviews-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.reviews-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.reviews-summary {
+  display: flex;
+  align-items: center;
+}
+
+.average-rating {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.average-rating-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--color-primary, #6c5ce7);
+}
+
+.reviews-list {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+}
+
+.review-item {
+  background-color: #f8f9fa;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+}
+
+.review-user {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.review-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+}
+
+.review-user-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.review-user-name {
+  font-weight: 600;
+  color: #2d3436;
+}
+
+.review-date {
+  font-size: 0.9rem;
+  color: #636e72;
+}
+
+.review-content {
+  padding-left: 65px;
+}
+
+.review-rating {
+  margin-bottom: 10px;
+}
+
+.review-text {
+  line-height: 1.6;
+  color: #2d3436;
+  margin: 0;
+}
+
+/* 评价表单 */
+.review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.review-form-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-form-label {
+  font-weight: 600;
+  color: #2d3436;
+}
+
+.review-form-rating {
+  margin: 10px 0;
+}
+
+/* 响应式样式 */
+@media (max-width: 768px) {
+  .reviews-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 15px;
+  }
+  
+  .reviews-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  
+  .review-content {
+    padding-left: 0;
+  }
+}
+
+/* 分页控件 */
+.reviews-pagination {
+  margin-top: 30px;
+  display: flex;
+  justify-content: center;
 }
 </style> 
