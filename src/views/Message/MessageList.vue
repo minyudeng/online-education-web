@@ -20,7 +20,7 @@
               v-for="message in messages" 
               :key="message.id" 
               class="message-item"
-              :class="{ 'unread': !message.isRead, 'active': currentMessage && currentMessage.id === message.id }"
+              :class="{ 'unread': !message.read, 'active': currentMessage && currentMessage.id === message.id }"
               @click="handleMessageClick(message)"
             >
               <div class="message-icon">
@@ -33,7 +33,7 @@
               <div class="message-content">
                 <div class="message-title">
                   {{ message.title }}
-                  <span v-if="!message.isRead" class="unread-indicator"></span>
+                  <span v-if="!message.read" class="unread-indicator"></span>
                 </div>
                 <div class="message-preview">{{ message.content }}</div>
                 <div class="message-time">{{ formatTime(message.createTime) }}</div>
@@ -140,7 +140,7 @@ const messageReplies = ref<Message[]>([])
 
 // 是否有未读消息
 const hasUnread = computed(() => {
-  return messages.value.some(message => !message.isRead)
+  return messages.value.some(message => !message.read)
 })
 
 // 加载消息列表
@@ -257,7 +257,7 @@ const handleMessageClick = async (message: Message) => {
       currentMessage.value = detailMessage
       
       // 如果是未读消息，标记为已读
-      if (!message.isRead) {
+      if (!message.read) {
         await handleMarkAsRead(message.id)
       }
       
@@ -278,12 +278,12 @@ const handleMarkAsRead = async (id: string) => {
     // 更新本地状态
     const index = messages.value.findIndex(msg => msg.id === id)
     if (index !== -1) {
-      messages.value[index].isRead = true
+      messages.value[index].read = true
     }
     
     // 如果当前消息是选中的消息，也更新它
     if (currentMessage.value && currentMessage.value.id === id) {
-      currentMessage.value.isRead = true
+      currentMessage.value.read = true
     }
   }
 }
@@ -295,11 +295,11 @@ const handleMarkAllAsRead = async () => {
   if (success) {
     // 更新本地状态
     messages.value.forEach(message => {
-      message.isRead = true
+      message.read = true
     })
     
     if (currentMessage.value) {
-      currentMessage.value.isRead = true
+      currentMessage.value.read = true
     }
     
     ElMessage.success('已将全部消息标为已读')
