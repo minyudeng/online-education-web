@@ -471,8 +471,8 @@ import {
   updateSection,
   removeSection,
   updateSectionUrl,
-  createSectionAttachment, 
-  deleteSectionAttachment,
+  createSectionAttachment,
+  deleteSectionAttachment, deleteSectionVideo,
   // updateSectionTranscript
 } from '@/api/course.ts'
 import { 

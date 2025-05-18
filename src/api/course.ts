@@ -59,6 +59,11 @@ export const createSection = (section: CourseSection) => {
   return request.post<CourseSection>(`/course/section`, section)
 }
 
+// 删除小节
+export const deleteSectionVideo = (id: number) => {
+  return request.delete(`/course/section/video/${id}`)
+}
+
 // 获取小节详情
 export const getSectionDetail = (sectionId: number) => {
   return request.get<CourseSectionDetails>(`/course/section/${sectionId}`)
