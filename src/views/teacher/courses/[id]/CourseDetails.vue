@@ -214,24 +214,13 @@
                           </div>
                         </div>
                       </div>
-                      <div class="flex items-center">
-                        <el-dropdown trigger="click">
-                          <el-button link size="small">
-                            <more-horizontal class="h-4 w-4" />
-                          </el-button>
-                          <template #dropdown>
-                            <el-dropdown-menu>
-                              <el-dropdown-item @click="editSection(section.id)">
-                                <edit class="mr-2 h-4 w-4" />
-                                <span>编辑详情</span>
-                              </el-dropdown-item>
-                              <el-dropdown-item divided class="text-red-500" @click="deleteSection(section.id)">
-                                <trash class="mr-2 h-4 w-4" />
-                                <span>删除小节</span>
-                              </el-dropdown-item>
-                            </el-dropdown-menu>
-                          </template>
-                        </el-dropdown>
+                      <div class="flex items-center gap-2">
+                        <el-button size="small" text @click="editSection(section.id)">
+                          <edit class="action-icon" /> 编辑
+                        </el-button>
+                        <el-button size="small" text type="danger" @click="deleteSection(section.id)">
+                          <trash class="action-icon" /> 删除
+                        </el-button>
                       </div>
                     </div>
                   </div>
