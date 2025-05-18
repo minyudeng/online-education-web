@@ -34,26 +34,6 @@
             <span class="menu-text">{{ item.label }}</span>
           </el-menu-item>
         </el-menu>
-        
-        <!-- 用户信息区域 -->
-        <div class="user-profile" v-show="!isCollapse">
-          <el-dropdown trigger="click">
-            <div class="user-info">
-              <el-avatar size="small">王</el-avatar>
-              <div class="user-details">
-                <span class="user-name">王老师</span>
-                <span class="user-role">高级讲师</span>
-              </div>
-              <el-icon class="dropdown-icon"><arrow-down /></el-icon>
-            </div>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item>账户设置</el-dropdown-item>
-                <el-dropdown-item divided>退出登录</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
       </el-aside>
       <!-- 内容区 -->
       <el-container>
@@ -73,8 +53,7 @@
 import { useRoute } from 'vue-router';
 import {
   Expand, 
-  Fold,
-  ArrowDown
+  Fold
 } from "@element-plus/icons-vue";
 import {computed, ref} from "vue";
 
@@ -207,47 +186,5 @@ const isActive = (path: string) => {
   background-color: #f8f9fa;
   padding: 20px;
   overflow-y: auto;
-}
-
-/* 用户信息区域样式 */
-.user-profile {
-  margin-top: auto;
-  padding: 16px;
-  border-top: 1px solid #f0f0f0;
-}
-
-.user-info {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
-  transition: background-color 0.3s;
-}
-
-.user-info:hover {
-  background-color: #f5f7fa;
-}
-
-.user-details {
-  margin-left: 8px;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
-
-.user-name {
-  font-size: 14px;
-  color: #303133;
-}
-
-.user-role {
-  font-size: 12px;
-  color: #909399;
-}
-
-.dropdown-icon {
-  margin-left: auto;
-  color: #909399;
 }
 </style>
