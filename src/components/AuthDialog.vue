@@ -330,7 +330,7 @@ const handleRegister = async () => {
         loginDialogVisible.value = true
       } catch (error) {
         const errorMsg = error instanceof Error ? error.message : '注册失败，请重试'
-        ElMessage.error(errorMsg)
+        ElMessage.error("验证码错误")
       } finally {
         loading.value = false
       }
