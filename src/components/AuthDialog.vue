@@ -69,7 +69,7 @@
           <el-input v-model="registerForm.nickName" placeholder="请输入昵称" />
         </el-form-item>
         <el-form-item label="邮箱" prop="email">
-          <el-input v-model="registerForm.email" placeholder="请输入手机号" />
+          <el-input v-model="registerForm.email" placeholder="请输入邮箱" />
         </el-form-item>
         <el-form-item label="密码" prop="password">
           <el-input 
@@ -248,7 +248,7 @@ const forgotPassword = () => {
 // 发送验证码
 const sendCaptcha = () => {
   if (registerForm.email === '') {
-    ElMessage.warning('请先输入手机号')
+    ElMessage.warning('请先输入邮箱')
     return
   }
   
@@ -260,7 +260,7 @@ const sendCaptcha = () => {
 
   // 发送验证码
   sendRegisterCaptcha(registerForm.email)
-  ElMessage.success(`验证码已发送到手机号：${registerForm.email}`)
+  ElMessage.success(`验证码已发送到邮箱：${registerForm.email}`)
   
   // 开始倒计时
   countDown.value = 60
