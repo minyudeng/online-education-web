@@ -81,6 +81,27 @@ const router = createRouter({
       ]
     },
     {
+      path: '/live-teacher/:courseId',
+      name: 'liveTeacherDirect',
+      component: () => import('../views/learn/LiveTeacher.vue'),
+      meta: { 
+        requiresAuth: true,
+        requiredRoles: ['TEACHER'],
+        title: '课程教师直播间' 
+      },
+      props: true
+    },
+    {
+      path: '/live-student/:courseId',
+      name: 'liveStudentDirect',
+      component: () => import('../views/learn/LiveStudent.vue'),
+      meta: { 
+        requiresAuth: true,
+        title: '观看课程直播' 
+      },
+      props: true
+    },
+    {
       path: '/course/:courseId/enrollment',
       name: 'courseEnrollment',
       component: () => import('../views/learn/CourseEnrollment.vue'),

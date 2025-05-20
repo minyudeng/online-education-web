@@ -78,6 +78,7 @@ import {
   ArrowLeft, ArrowRight, BookOpen, ChevronLeft, 
   ChevronRight, FileText, MessageSquare, Radio
 } from 'lucide-vue-next'
+import useUserStore from '@/stores/user'
 
 interface CourseInfo {
   title: string
@@ -86,6 +87,9 @@ interface CourseInfo {
   currentSection: number
   isLive: boolean
 }
+
+// 获取用户信息
+const userStore = useUserStore()
 
 // 课程信息
 const courseInfo = ref<CourseInfo>({
@@ -137,6 +141,10 @@ const handleTabChange = (tab: string) => {
   // 根据tab切换路由
   if (tab === 'materials') {
     router.push(`/learn/${courseId.value}`)
+  } else if (tab === 'live') {
+    // 如果是直播, 添加角色参数
+    const role = userStore.roles.includes('TEACHER') ? 'teacher' : 'student'
+    router.push(`/learn/${courseId.value}/live?role=${role}`)
   } else {
     router.push(`/learn/${courseId.value}/${tab}`)
   }
