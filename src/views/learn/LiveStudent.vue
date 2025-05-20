@@ -1,19 +1,29 @@
 <template>
   <div class="live-container">
-    <h2>课程直播间</h2>
-    <div class="live-status">
-      <el-tag :type="liveStatus.isLive ? 'danger' : 'info'">
-        {{ liveStatus.isLive ? '直播中' : '未开播' }}
-      </el-tag>
-      <span class="live-info" v-if="liveStatus.isLive">
-        {{ `${liveStatus.viewers} 人正在观看` }}
-      </span>
-      <span class="live-description-text" v-if="liveDescription">
-        - {{ liveDescription }}
-      </span>
+    <!-- 直播头部信息 -->
+    <div class="live-header">
+      <div class="live-title-section">
+        <h2>
+          <span class="title-text">{{ liveStatus.title || "课程直播间" }}</span>
+          <el-tag :type="liveStatus.isLive ? 'danger' : 'info'" effect="dark" class="live-status-tag">
+            {{ liveStatus.isLive ? '直播中' : '未开播' }}
+          </el-tag>
+        </h2>
+        <div class="live-meta">
+          <div class="live-viewers" v-if="liveStatus.isLive">
+            <User class="icon" />
+            <span>{{ liveStatus.viewers }} 人正在观看</span>
+          </div>
+        </div>
+      </div>
+      <div class="live-description" v-if="liveDescription">
+        <el-tooltip :content="liveDescription" placement="top" :show-after="500">
+          <p class="description-text">{{ liveDescription }}</p>
+        </el-tooltip>
+      </div>
     </div>
     
-    <!-- 直播视频区域 -->
+    <!-- 直播内容区域 -->
     <div class="live-content">
       <!-- 直播视频区域 -->
       <div class="live-video-container">
@@ -42,10 +52,22 @@
           <!-- 未连接或未开播遮罩 -->
           <div v-if="!isStreamConnected" class="live-offline-mask">
             <div class="offline-info">
-              <h3>{{ liveStatus.isLive ? '连接中...' : '直播未开始' }}</h3>
-              <div v-if="liveStatus.isLive">
-                <el-button type="primary" @click="connectToLiveStream">连接直播</el-button>
-              </div>
+              <el-empty 
+                :description="liveStatus.isLive ? '视频连接中...' : '直播未开始'" 
+                :image-size="120"
+              >
+                <template #image>
+                  <div class="offline-icon">
+                    <i v-if="liveStatus.isLive" class="el-icon-loading"></i>
+                    <el-icon v-else><VideoOff /></el-icon>
+                  </div>
+                </template>
+                <template #extra>
+                  <el-button type="primary" v-if="liveStatus.isLive" @click="connectToLiveStream">
+                    连接直播
+                  </el-button>
+                </template>
+              </el-empty>
             </div>
           </div>
           
@@ -56,34 +78,66 @@
                 <User class="icon" />
               </el-badge>
             </div>
+            <div class="live-action-buttons">
+              <el-button
+                v-if="!isFullscreen"
+                circle
+                plain
+                type="info"
+                size="small"
+                @click="toggleFullscreen"
+                title="全屏观看"
+              >
+                <Maximize2 class="icon" />
+              </el-button>
+            </div>
           </div>
         </div>
       </div>
       
-      <!-- 弹幕区域 - 移到右侧 -->
+      <!-- 聊天互动区域 -->
       <div class="chat-container">
-        <div class="chat-title">直播互动</div>
+        <div class="chat-header">
+          <span class="chat-title">直播互动</span>
+        </div>
         
-        <!-- 弹幕记录 -->
+        <!-- 聊天记录 -->
         <div class="chat-messages" ref="chatMessagesRef">
-          <div v-for="msg in chatMessages" :key="msg.id" class="chat-message" :class="{ 'is-danmu': msg.showAsDanmu }">
+          <el-empty 
+            description="暂无消息" 
+            :image-size="80" 
+            v-if="chatMessages.length === 0"
+          />
+          <div 
+            v-for="msg in chatMessages" 
+            :key="msg.id" 
+            class="chat-message" 
+            :class="{ 
+              'is-danmu': msg.showAsDanmu,
+              'is-self': msg._clientId && isSelfMessage(msg._clientId),
+              'is-system': msg.user === '系统'
+            }"
+          >
             <span class="user-name">{{ msg.user }}:</span>
             <span class="message-content">{{ msg.message }}</span>
-            <span class="message-time">{{ msg.time }}</span>
-            <el-tag v-if="msg.showAsDanmu" size="small" type="danger" class="danmu-tag">弹幕</el-tag>
+            <span v-if="msg.showAsDanmu" class="danmu-indicator">🔴</span>
           </div>
         </div>
         
-        <!-- 发送弹幕 -->
+        <!-- 发送消息 -->
         <div class="danmu-input-container">
           <el-form @submit.prevent="sendDanmu" class="danmu-form">
             <el-input 
               v-model="danmuMessage" 
-              placeholder="发送弹幕..." 
+              :placeholder="'发送弹幕...'" 
               class="danmu-input"
               @keyup.enter="sendDanmu"
+              :suffix-icon="'el-icon-video-camera'"
+              clearable
             />
-            <el-button type="primary" @click="sendDanmu">发送</el-button>
+            <el-button type="primary" @click="sendDanmu" class="send-button">
+              发送
+            </el-button>
           </el-form>
         </div>
       </div>
@@ -93,7 +147,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick, onBeforeUnmount } from 'vue'
-import { User } from 'lucide-vue-next'
+import { User, VideoOff, Maximize2 } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
 import useUserStore from '@/stores/user'
 import { ElMessage } from 'element-plus'
@@ -103,6 +157,7 @@ import type { ChatMessage, WebSocketMessage, LiveInfoMessage, LiveStatusMessage 
 // 修改聊天消息类型定义
 interface DisplayMessage extends ChatMessage {
   id: number;
+  _clientId?: string;
 }
 
 // 获取课程ID
@@ -124,10 +179,27 @@ const chatMessagesRef = ref<HTMLElement | null>(null)
 // 流连接状态
 const isStreamConnected = ref(false)
 const peerConnection = ref<RTCPeerConnection | null>(null)
+const isFullscreen = ref(false)
+
+// 聊天设置
+const chatSettings = ref({
+  sendAsDanmu: true // 默认发送为弹幕
+})
+
+// 跟踪已发送的消息ID
+const sentMessageIds = ref<string[]>([])
+
+// 判断是否是自己发送的消息
+const isSelfMessage = (clientId: string) => {
+  return sentMessageIds.value.includes(clientId)
+}
 
 let liveWebSocket: LiveWebSocket | null = null
 
 onMounted(async () => {
+  // 监听全屏变化
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
+  
   // 加载聊天历史
   loadChatHistory()
   
@@ -234,6 +306,25 @@ onMounted(async () => {
   }
 })
 
+// 处理全屏变化
+const handleFullscreenChange = () => {
+  isFullscreen.value = !!document.fullscreenElement
+}
+
+// 切换全屏
+const toggleFullscreen = () => {
+  const videoContainer = document.querySelector('.video-wrapper') as HTMLElement
+  if (!videoContainer) return
+  
+  if (!document.fullscreenElement) {
+    videoContainer.requestFullscreen().catch(err => {
+      ElMessage.error(`全屏失败: ${err.message}`)
+    })
+  } else {
+    document.exitFullscreen()
+  }
+}
+
 // 自动连接到直播流
 const connectToLiveStream = async () => {
   if (isStreamConnected.value) return;
@@ -252,6 +343,9 @@ const connectToLiveStream = async () => {
 
 // 在组件销毁前清理资源
 onBeforeUnmount(() => {
+  // 移除全屏监听
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  
   // 关闭WebRTC连接
   if (peerConnection.value) {
     peerConnection.value.close()
@@ -430,10 +524,13 @@ const sendDanmu = () => {
   // 发送消息
   const user = userStore.userInfo.nickName || '学生'; // 使用用户昵称，如果没有则默认为"学生"
   const content = danmuMessage.value;
-  const showAsDanmu = true;
+  const showAsDanmu = true; // 始终设置为弹幕
   
   // 生成一个唯一ID用于识别消息是否为自己发送的
   const messageId = Date.now().toString() + Math.random().toString(36).substring(2, 8);
+  
+  // 添加到已发送消息ID列表
+  sentMessageIds.value.push(messageId);
   
   // 使用WebSocket发送
   liveWebSocket?.send(JSON.stringify({
@@ -445,8 +542,6 @@ const sendDanmu = () => {
     _clientId: messageId // 添加客户端ID标记
   }));
   
-  // 消息将在WebSocket回调中处理，这里不需要在本地添加
-  
   // 清空输入框
   danmuMessage.value = '';
 }
@@ -454,37 +549,73 @@ const sendDanmu = () => {
 
 <style scoped>
 .live-container {
-  max-width: 1600px;
+  max-width: 1280px;
   margin: 0 auto;
+  padding: 15px;
+  color: var(--el-text-color-primary);
+}
+
+/* 头部样式 */
+.live-header {
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.live-title-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 h2 {
   font-size: 24px;
-  margin-bottom: 10px;
-}
-
-.live-status {
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 20px;
 }
 
-.live-info {
+.title-text {
+  word-break: break-word;
+}
+
+.live-status-tag {
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.live-meta {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  color: var(--el-text-color-secondary);
+}
+
+.live-viewers {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+}
+
+.live-description {
+  margin-top: 10px;
+}
+
+.description-text {
   font-size: 14px;
   color: var(--el-text-color-secondary);
-  margin-right: 8px;
-}
-
-.live-description-text {
-  font-size: 14px;
-  color: var(--el-text-color-regular);
-  flex: 1;
+  margin: 0;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
+/* 内容区域样式 */
 .live-content {
   display: flex;
   gap: 20px;
@@ -492,8 +623,9 @@ h2 {
 }
 
 .live-video-container {
-  width: 880px;
-  height: 500px;
+  flex: 1;
+  min-width: 0;
+  height: 550px;
 }
 
 .video-wrapper {
@@ -503,6 +635,7 @@ h2 {
   background-color: #000;
   border-radius: 8px;
   overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .video-stream {
@@ -524,6 +657,8 @@ h2 {
   text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
   padding: 2px 6px;
   right: -100%;
+  font-size: 16px;
+  font-weight: 500;
   background-color: transparent;
   animation: danmu 8s linear forwards;
 }
@@ -531,9 +666,11 @@ h2 {
 @keyframes danmu {
   from {
     right: -100%;
+    transform: translateX(0);
   }
   to {
     right: 100%;
+    transform: translateX(100%);
   }
 }
 
@@ -549,11 +686,13 @@ h2 {
 
 .offline-info {
   text-align: center;
+  width: 100%;
 }
 
-.offline-info h3 {
-  font-size: 20px;
-  margin-bottom: 10px;
+.offline-icon {
+  font-size: 48px;
+  margin-bottom: 15px;
+  color: var(--el-color-info);
 }
 
 .live-controls {
@@ -566,13 +705,27 @@ h2 {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  opacity: 0.5;
+  transition: opacity 0.3s;
+}
+
+.video-wrapper:hover .live-controls {
+  opacity: 1;
 }
 
 .live-viewer-count {
   background-color: rgba(255, 255, 255, 0.1);
-  padding: 4px 8px;
-  border-radius: 4px;
+  padding: 5px 10px;
+  border-radius: 20px;
   color: white;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.live-action-buttons {
+  display: flex;
+  gap: 10px;
 }
 
 .icon {
@@ -582,56 +735,77 @@ h2 {
 
 /* 聊天区域样式 */
 .chat-container {
-  width: 320px;
+  width: 350px;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
   overflow: hidden;
-  height: 500px; /* 新增：固定高度 */
+  height: 550px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
-.chat-title {
-  padding: 10px;
+.chat-header {
+  padding: 12px 15px;
   background-color: var(--el-color-primary-light-9);
   font-weight: 500;
   border-bottom: 1px solid var(--el-border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chat-title {
+  font-size: 16px;
 }
 
 .chat-messages {
-  flex: 1 1 0%; /* 修改：自适应剩余空间 */
+  flex: 1 1 0%;
   overflow-y: auto;
-  padding: 10px;
+  padding: 15px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   background-color: var(--el-bg-color-page);
 }
 
 .chat-message {
-  padding: 8px;
-  border-radius: 4px;
-  background-color: transparent;
+  padding: 5px 0;
+  line-height: 1.5;
+}
+
+.chat-message.is-danmu {
+  color: var(--el-color-danger);
+}
+
+.chat-message.is-self {
+  color: var(--el-color-primary);
+}
+
+.chat-message.is-system {
+  color: var(--el-color-info);
 }
 
 .user-name {
-  font-weight: 500;
+  font-weight: 600;
   margin-right: 5px;
-  color: var(--el-color-primary);
+}
+
+.chat-message.is-system .user-name {
+  color: var(--el-color-info);
 }
 
 .message-content {
   word-break: break-word;
 }
 
-.message-time {
+.danmu-indicator {
+  margin-left: 5px;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
-  float: right;
 }
 
 .danmu-input-container {
-  padding: 10px;
+  padding: 12px;
   background-color: var(--el-bg-color);
   border-top: 1px solid var(--el-border-color);
 }
@@ -639,37 +813,28 @@ h2 {
 .danmu-form {
   display: flex;
   width: 100%;
-  gap: 8px;
+  gap: 10px;
 }
 
 .danmu-input {
   flex: 1;
 }
 
-.live-description {
-  margin-top: 30px;
+.send-button {
+  min-width: 64px;
 }
 
-.live-description h3 {
-  font-size: 18px;
-  margin-bottom: 10px;
-}
-
-.live-description p {
-  line-height: 1.6;
-  color: var(--el-text-color-regular);
-}
-
-.chat-message.is-danmu {
-  background-color: rgba(255, 0, 0, 0.05);
-  border-left: 2px solid var(--el-color-danger);
-}
-
-.danmu-tag {
-  margin-left: 5px;
-  font-size: 10px;
-  padding: 0 4px;
-  height: 16px;
-  line-height: 16px;
+@media (max-width: 1024px) {
+  .live-content {
+    flex-direction: column;
+  }
+  
+  .live-video-container, .chat-container {
+    width: 100%;
+  }
+  
+  .chat-container {
+    height: 350px;
+  }
 }
 </style> 

@@ -152,8 +152,7 @@
         <div v-for="msg in chatMessages" :key="msg.id" class="chat-message" :class="{ 'is-danmu': msg.showAsDanmu }">
           <span class="user-name">{{ msg.user }}:</span>
           <span class="message-content">{{ msg.message }}</span>
-          <span class="message-time">{{ msg.time }}</span>
-          <el-tag v-if="msg.showAsDanmu" size="small" type="danger" class="danmu-tag">弹幕</el-tag>
+          <span v-if="msg.showAsDanmu" class="danmu-indicator">🔴</span>
         </div>
       </div>
       
@@ -1101,25 +1100,26 @@ const loadLiveInfo = async () => {
 }
 
 .chat-message {
-  padding: 10px;
-  border-radius: 4px;
-  background-color: transparent;
+  padding: 5px 0;
+  line-height: 1.5;
 }
 
 .user-name {
-  font-weight: 500;
+  font-weight: 600;
   margin-right: 5px;
-  color: var(--el-color-primary);
 }
 
 .message-content {
   word-break: break-word;
 }
 
-.message-time {
+.chat-message.is-danmu {
+  color: var(--el-color-danger);
+}
+
+.danmu-indicator {
+  margin-left: 5px;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
-  float: right;
 }
 
 .chat-input-container {
@@ -1134,18 +1134,5 @@ const loadLiveInfo = async () => {
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-
-.chat-message.is-danmu {
-  background-color: rgba(255, 0, 0, 0.05);
-  border-left: 2px solid var(--el-color-danger);
-}
-
-.danmu-tag {
-  margin-left: 5px;
-  font-size: 10px;
-  padding: 0 4px;
-  height: 16px;
-  line-height: 16px;
 }
 </style> 
