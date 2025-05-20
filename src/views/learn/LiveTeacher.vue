@@ -132,27 +132,12 @@
     <div class="chat-container">
       <div class="chat-title">
         <span>聊天互动</span>
-        <div class="chat-controls">
-          <el-switch
-            v-model="chatSettings.allowChat"
-            active-text="允许聊天"
-            inactive-text="禁用聊天"
-            size="small"
-          />
-          <el-switch
-            v-model="chatSettings.sendAsDanmu"
-            active-text="发送为弹幕"
-            inactive-text="仅聊天"
-            size="small"
-          />
-        </div>
       </div>
       
       <div class="chat-messages" ref="chatMessagesRef">
         <div v-for="msg in chatMessages" :key="msg.id" class="chat-message" :class="{ 'is-danmu': msg.showAsDanmu }">
           <span class="user-name">{{ msg.user }}:</span>
           <span class="message-content">{{ msg.message }}</span>
-          <span v-if="msg.showAsDanmu" class="danmu-indicator">🔴</span>
         </div>
       </div>
       
@@ -160,14 +145,12 @@
         <el-input 
           v-model="chatMessage" 
           placeholder="发送消息..." 
-          :disabled="!chatSettings.allowChat"
           @keyup.enter="sendMessage"
           size="small"
         />
         <el-button 
           type="primary" 
           @click="sendMessage" 
-          :disabled="!chatSettings.allowChat"
           size="small"
         >
           发送
@@ -673,8 +656,8 @@ onBeforeUnmount(() => {
 const sendMessage = () => {
   if (!chatMessage.value.trim()) return;
   
-  // 是否作为弹幕发送
-  const showAsDanmu = chatSettings.value.sendAsDanmu;
+  // 始终作为弹幕发送
+  const showAsDanmu = true;
   const teacherName = userStore.userInfo.nickName || ''; // 获取教师昵称
   const user = teacherName ? `${teacherName}老师` : '老师'; // 添加"老师"标识
   const content = chatMessage.value;
@@ -851,11 +834,6 @@ const toggleFullscreen = () => {
   }
 };
 
-// 监听聊天消息变化，自动滚动到底部
-watch(chatMessages, () => {
-  scrollToBottom();
-});
-
 // 加载直播信息
 const loadLiveInfo = async () => {
   // TODO: 从API获取直播信息
@@ -883,6 +861,11 @@ const loadLiveInfo = async () => {
     }
   }, 1000); // 等待WebSocket连接建立
 };
+
+// 监听聊天消息变化，自动滚动到底部
+watch(chatMessages, () => {
+  scrollToBottom();
+});
 </script>
 
 <style scoped>
@@ -1114,12 +1097,6 @@ const loadLiveInfo = async () => {
 }
 
 .chat-message.is-danmu {
-  color: var(--el-color-danger);
-}
-
-.danmu-indicator {
-  margin-left: 5px;
-  font-size: 12px;
 }
 
 .chat-input-container {

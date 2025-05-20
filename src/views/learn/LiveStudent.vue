@@ -120,7 +120,6 @@
           >
             <span class="user-name">{{ msg.user }}:</span>
             <span class="message-content">{{ msg.message }}</span>
-            <span v-if="msg.showAsDanmu" class="danmu-indicator">🔴</span>
           </div>
         </div>
         
@@ -775,15 +774,15 @@ h2 {
 }
 
 .chat-message.is-danmu {
-  color: var(--el-color-danger);
 }
 
 .chat-message.is-self {
-  color: var(--el-color-primary);
 }
 
 .chat-message.is-system {
-  color: var(--el-color-info);
+}
+
+.chat-message.is-system .user-name {
 }
 
 .user-name {
@@ -791,17 +790,8 @@ h2 {
   margin-right: 5px;
 }
 
-.chat-message.is-system .user-name {
-  color: var(--el-color-info);
-}
-
 .message-content {
   word-break: break-word;
-}
-
-.danmu-indicator {
-  margin-left: 5px;
-  font-size: 12px;
 }
 
 .danmu-input-container {
