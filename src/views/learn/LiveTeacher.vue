@@ -194,6 +194,17 @@ const props = defineProps<{
   courseId: string
 }>();
 
+// 防止用户意外关闭页面
+window.addEventListener('beforeunload', (event) => {
+  if (liveInfo.value.isLive) {
+    // 在Chrome中自定义消息不会显示，但会显示一个标准的"确认离开"对话框
+    const message = '直播仍在进行中，确定要离开吗？';
+    event.preventDefault();
+    event.returnValue = message;
+    return message;
+  }
+});
+
 // 直播信息
 const liveInfo = ref({
   isLive: false,
@@ -628,15 +639,35 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  console.log('组件即将卸载，停止所有媒体流和连接');
+  
   // 停止直播
   if (liveInfo.value.isLive) {
     endLive();
+  } else {
+    // 即使不在直播状态，也确保停止任何可能活跃的媒体流
+    if (localStream.value) {
+      console.log('停止组件销毁时存在的媒体流');
+      localStream.value.getTracks().forEach(track => {
+        console.log(`停止轨道: ${track.kind} - ${track.label || '未命名'}`);
+        track.stop();
+      });
+      
+      if (localVideoRef.value) {
+        localVideoRef.value.srcObject = null;
+      }
+      
+      localStream.value = null;
+    }
   }
   
+  // 关闭WebSocket连接
   if (liveWebSocket) {
-    liveWebSocket.close()
-    liveWebSocket = null
+    liveWebSocket.close();
+    liveWebSocket = null;
   }
+  
+  console.log('组件资源清理完成');
 });
 
 // 修改发送消息函数
@@ -703,26 +734,59 @@ const startLive = async () => {
 
 // 结束直播
 const endLive = async () => {
-  // 关闭WebRTC连接
-  if (peerConnection.value) {
-    peerConnection.value.close();
-    peerConnection.value = null;
+  try {
+    // 记录媒体流类型，用于日志
+    const isCamera = webrtcSettings.value.streamSource === 'camera';
+    const streamType = isCamera ? '摄像头' : '屏幕共享';
+    
+    // 记录当前轨道数量
+    const videoTracks = localStream.value?.getVideoTracks() || [];
+    const audioTracks = localStream.value?.getAudioTracks() || [];
+    console.log(`结束直播: 停止${streamType}流 (视频轨道: ${videoTracks.length}, 音频轨道: ${audioTracks.length})`);
+    
+    // 首先逐个停止媒体轨道
+    if (localStream.value) {
+      videoTracks.forEach(track => {
+        console.log(`停止视频轨道: ${track.label || '未命名'}`);
+        track.stop();
+      });
+      
+      audioTracks.forEach(track => {
+        console.log(`停止音频轨道: ${track.label || '未命名'}`);
+        track.stop();
+      });
+      
+      // 清除视频元素源
+      if (localVideoRef.value) {
+        localVideoRef.value.srcObject = null;
+      }
+      
+      // 最后设置为null
+      localStream.value = null;
+    }
+    
+    // 关闭WebRTC连接
+    if (peerConnection.value) {
+      peerConnection.value.close();
+      peerConnection.value = null;
+    }
+    
+    // 更新直播状态
+    liveInfo.value.isLive = false;
+    liveInfo.value.endTime = new Date().toLocaleString();
+    
+    // 发送直播状态更新消息
+    sendLiveStatusUpdate(false);
+    
+    ElMessage.success(`直播已结束，${streamType}已停止`);
+  } catch (error) {
+    console.error('结束直播时出错:', error);
+    ElMessage.error('结束直播时出现问题，但直播已停止');
+    
+    // 确保状态更新
+    liveInfo.value.isLive = false;
+    sendLiveStatusUpdate(false);
   }
-  
-  // 停止媒体流
-  if (localStream.value) {
-    localStream.value.getTracks().forEach(track => track.stop());
-    localStream.value = null;
-  }
-  
-  // 更新直播状态
-  liveInfo.value.isLive = false;
-  liveInfo.value.endTime = new Date().toLocaleString();
-  
-  // 发送直播状态更新消息
-  sendLiveStatusUpdate(false);
-  
-  ElMessage.success('直播已结束');
 };
 
 // 发送直播状态更新
