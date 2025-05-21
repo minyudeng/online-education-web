@@ -56,9 +56,37 @@
           <template #header>
             <div class="card-header">
               <span>待办事项</span>
+              <div class="todo-filter">
+                <el-input
+                  v-model="queryParams.keyword"
+                  placeholder="搜索待办事项"
+                  style="width: 200px; margin-right: 10px"
+                  clearable
+                  @clear="fetchTodoList"
+                  @keyup.enter="fetchTodoList"
+                >
+                  <template #prefix>
+                    <el-icon><Search /></el-icon>
+                  </template>
+                </el-input>
+                <el-select
+                  v-model="queryParams.status"
+                  placeholder="状态"
+                  style="width: 120px; margin-right: 10px"
+                  clearable
+                  @change="fetchTodoList"
+                >
+                  <el-option :value="0" label="待处理" />
+                  <el-option :value="1" label="进行中" />
+                  <el-option :value="2" label="已完成" />
+                </el-select>
+                <el-button type="primary" @click="fetchTodoList">
+                  查询
+                </el-button>
+              </div>
             </div>
           </template>
-          <el-table :data="todoList" style="width: 100%">
+          <el-table :data="todoList" style="width: 100%" v-loading="loading">
             <el-table-column prop="title" label="事项内容" />
             <el-table-column prop="priority" label="优先级" width="120">
               <template #default="scope">
@@ -68,14 +96,31 @@
               </template>
             </el-table-column>
             <el-table-column prop="createTime" label="创建时间" width="180" />
-            <el-table-column prop="status" label="状态" width="120">
+            <el-table-column label="状态" width="120">
               <template #default="scope">
-                <el-tag :type="scope.row.status === '已完成' ? 'success' : 'info'">
-                  {{ scope.row.status }}
+                <el-tag :type="statusType(scope.row.status)">
+                  {{ formatStatus(scope.row.status) }}
                 </el-tag>
               </template>
             </el-table-column>
+            <el-table-column prop="deadline" label="截止时间" width="180">
+              <template #default="scope">
+                {{ scope.row.deadline || '无' }}
+              </template>
+            </el-table-column>
           </el-table>
+          <!-- 分页组件 -->
+          <div class="pagination-container">
+            <el-pagination
+              v-model:current-page="queryParams.page"
+              v-model:page-size="queryParams.size"
+              :page-sizes="[5, 10, 20, 50]"
+              layout="total, sizes, prev, pager, next, jumper"
+              :total="total"
+              @size-change="handleSizeChange"
+              @current-change="handleCurrentChange"
+            />
+          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -83,8 +128,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { User, Notebook, VideoPlay, Money } from '@element-plus/icons-vue'
+import { ref, reactive, onMounted } from 'vue'
+import { User, Notebook, VideoPlay, Money, Search } from '@element-plus/icons-vue'
+import { getTodoList } from '@/api/todo'
 
 // 数据统计卡片
 const statCards = ref([
@@ -94,33 +140,49 @@ const statCards = ref([
   { title: '总收入(元)', value: '123,456', icon: 'Money' }
 ])
 
-// 待办事项列表
-const todoList = ref([
-  {
-    title: '审核新上传的课程',
-    priority: '高',
-    createTime: '2023-05-20 09:30:00',
-    status: '待处理'
-  },
-  {
-    title: '回复用户反馈',
-    priority: '中',
-    createTime: '2023-05-19 16:45:00',
-    status: '进行中'
-  },
-  {
-    title: '准备周报',
-    priority: '中',
-    createTime: '2023-05-18 14:20:00',
-    status: '待处理'
-  },
-  {
-    title: '更新系统公告',
-    priority: '低',
-    createTime: '2023-05-17 11:10:00',
-    status: '已完成'
+// 待办事项相关数据
+const todoList = ref([])
+const total = ref(0)
+const loading = ref(false)
+
+// 查询参数
+const queryParams = reactive({
+  page: 1,
+  size: 5,
+  keyword: '',
+  status: undefined as number | undefined
+})
+
+// 获取待办事项列表
+const fetchTodoList = async () => {
+  loading.value = true
+  try {
+    const pageInfo = await getTodoList(
+      queryParams.page,
+      queryParams.size,
+      queryParams.keyword,
+      queryParams.status
+    )
+    todoList.value = pageInfo.list || []
+    total.value = pageInfo.total || 0
+  } catch (error) {
+    console.error('获取待办事项失败', error)
+  } finally {
+    loading.value = false
   }
-])
+}
+
+// 处理每页条数变化
+const handleSizeChange = (size: number) => {
+  queryParams.size = size
+  fetchTodoList()
+}
+
+// 处理页码变化
+const handleCurrentChange = (page: number) => {
+  queryParams.page = page
+  fetchTodoList()
+}
 
 // 优先级标签类型
 const priorityType = (priority: string) => {
@@ -135,6 +197,39 @@ const priorityType = (priority: string) => {
       return ''
   }
 }
+
+// 状态标签类型
+const statusType = (status: number) => {
+  switch (status) {
+    case 0:
+      return 'info'
+    case 1:
+      return 'warning'
+    case 2:
+      return 'success'
+    default:
+      return ''
+  }
+}
+
+// 格式化状态
+const formatStatus = (status: number) => {
+  switch (status) {
+    case 0:
+      return '待处理'
+    case 1:
+      return '进行中'
+    case 2:
+      return '已完成'
+    default:
+      return '未知'
+  }
+}
+
+// 组件挂载时获取数据
+onMounted(() => {
+  fetchTodoList()
+})
 </script>
 
 <style scoped>
@@ -203,5 +298,16 @@ const priorityType = (priority: string) => {
 
 .todo-card :deep(.el-card__header) {
   padding: 15px 20px;
+}
+
+.todo-filter {
+  display: flex;
+  align-items: center;
+}
+
+.pagination-container {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
 }
 </style>
