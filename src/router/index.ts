@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import Home from '../views/Home.vue'
 import useUserStore from '@/stores/user'
 import {ElMessage} from "element-plus";
-import MessageList from '@/views/Message/MessageList.vue'
+import MessageList from '@/views/message/MessageList.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),

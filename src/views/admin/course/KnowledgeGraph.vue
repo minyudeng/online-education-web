@@ -362,7 +362,6 @@ const initChart = () => {
     
     // 注册节点拖拽结束事件
     chart.on('dragend', function() {
-      // 如果需要在拖拽结束时执行某些操作，可以在这里添加
       ElMessage.success('节点位置已调整');
     });
     
