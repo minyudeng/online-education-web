@@ -150,6 +150,11 @@ const menuItems = ref([
         title: '课程分类',
         index: '/admin/course/category',
         icon: Menu
+      },
+      {
+        title: '知识图谱',
+        index: '/admin/course/knowledge-graph',
+        icon: Menu
       }
     ]
   }

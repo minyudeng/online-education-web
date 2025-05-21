@@ -69,6 +69,7 @@ declare module 'vue' {
     ElTree: typeof import('element-plus/es')['ElTree']
     ElUpload: typeof import('element-plus/es')['ElUpload']
     Header: typeof import('./src/components/Header.vue')['default']
+    KnowledgeGraphView: typeof import('./src/components/KnowledgeGraph/KnowledgeGraphView.vue')['default']
     NewCourseModal: typeof import('./src/components/teacher/NewCourseModal.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']

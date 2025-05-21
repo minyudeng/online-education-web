@@ -171,6 +171,12 @@ const router = createRouter({
           name: 'courseCategory',
           component: () => import('../views/admin/course/CategoryManage.vue'),
           meta: { title: '课程分类管理' }
+        },
+        {
+          path: 'course/knowledge-graph',
+          name: 'knowledgeGraph',
+          component: () => import('../views/admin/course/KnowledgeGraph.vue'),
+          meta: { title: '课程知识图谱' }
         }
       ]
     },
